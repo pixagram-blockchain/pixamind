@@ -1,4 +1,4 @@
--- Pixamind runtime: native NFTs (Pixa chain hardfork 32).
+-- Pixamind runtime: native NFTs (Pixa chain hardfork 31).
 --
 -- On chain a post is minted, listed, unlisted, bought and transferred with one operation,
 -- nft_operation (id 37), whose `action` says which. A purchase also produces the virtual operation

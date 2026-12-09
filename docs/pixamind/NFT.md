@@ -1,6 +1,6 @@
 # NFTs
 
-Pixa has native NFTs since chain hardfork 32: a post is minted with 1 to 10,000 copies, and
+Pixa has native NFTs since chain hardfork 31: a post is minted with 1 to 10,000 copies, and
 each copy is offered, bought, given away or burned with one chain operation,
 `nft_operation` (id 37). Pixamind indexes those operations and serves what a marketplace
 needs on top of the node: the history of each NFT, its market summary, its copies page by

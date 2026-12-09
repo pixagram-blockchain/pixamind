@@ -777,7 +777,7 @@ BEGIN
             -- COMMENT_PAYOUT_UPDATE (type 61) - last occurrence
             (array_agg(s.block_date ORDER BY s.id DESC) FILTER (WHERE s.op_type_id = 61))[1] AS cpu_payout_date,
             -- AUTHOR_REWARD (type 51) - last occurrence
-            -- Pixamind: pixa_payout / pxs_payout from a Pixa node with hardfork 32 code, hive_payout / hbd_payout before
+            -- Pixamind: pixa_payout / pxs_payout from a Pixa node with hardfork 31 code, hive_payout / hbd_payout before
             (array_agg((COALESCE(s.val->'pixa_payout', s.val->'hive_payout')->>'amount')::BIGINT ORDER BY s.id DESC) FILTER (WHERE s.op_type_id = 51))[1] AS author_rewards_hive,
             (array_agg((COALESCE(s.val->'pxs_payout', s.val->'hbd_payout')->>'amount')::BIGINT ORDER BY s.id DESC) FILTER (WHERE s.op_type_id = 51))[1] AS author_rewards_hbd,
             (array_agg((s.val->'vesting_payout'->>'amount')::BIGINT ORDER BY s.id DESC) FILTER (WHERE s.op_type_id = 51))[1] AS author_rewards_vests,

@@ -39,7 +39,7 @@ HBD_SYMBOL: Final[str] = _env(("PIXAMIND_HBD_SYMBOL", "HIVEMIND_HBD_SYMBOL"), "H
 VESTS_SYMBOL: Final[str] = "VESTS"
 
 # Name of the post field that holds the share of the payout paid in the stable token: Pixa's node calls it
-# percent_pxs (from hardfork 32 code on), Hive percent_hbd.
+# percent_pxs (from hardfork 31 code on), Hive percent_hbd.
 PERCENT_HBD_FIELD: Final[str] = _env(("PIXAMIND_PERCENT_HBD_FIELD",), "percent_hbd" if _STEEM_HISTORY else "percent_pxs")
 
 # Steem's HF1 (block 905,693, April 2016) rescaled rshares by 10^6; Hivemind
