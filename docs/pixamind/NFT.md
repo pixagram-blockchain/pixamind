@@ -99,7 +99,10 @@ the methods use: `--ignore result.nft_minted --ignore 'result.*.nft_minted'
 Lists return `next_start` and `has_more`; pass `next_start` back as `start` and treat it as
 opaque. Lists take at most 100 entries per call (`get_history` 1,000). "For sale" compares
 the offer's expiration with `hivemind_app.head_block_time()`, never `now()`. A value that
-does not apply is left out of an object rather than set to `null`. Objects describe the
+does not apply is left out of an object rather than set to `null`: an offer that never expires
+has no `expiration`. (In operations the node and HAF write a time after 2038-01-19T03:14:07
+as a date before 1970 — "never" is `1969-12-31T23:59:59` — and `pixamind.nft_chain_time()`
+reads it back as the time it stands for; the API gives real dates.) Objects describe the
 license by `license_size` and `license_sha256` only; the text is for `get_license`.
 
 `get_nfts` with `{"nft": "@carol/drop/0"}`, an NFT with 5 copies: carol offered her reserve at

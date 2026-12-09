@@ -19,7 +19,7 @@ DELETE_COMMENT = 17
 CUSTOM_JSON = 18
 COMMENT_OPTIONS = 19
 ACCOUNT_UPDATE2 = 43
-NFT = 37  # nft_operation (hardfork 32); the number of the former reset_account_operation placeholder
+NFT = 37  # nft_operation (hardfork 31); the number of the former reset_account_operation placeholder
 AUTHOR_REWARD = 51
 EFFECTIVE_COMMENT_VOTE = 72
 INEFFECTIVE_DELETE_COMMENT = 73
@@ -83,7 +83,7 @@ def comment_options(
     percent: int = 10000,
     pixa_names: bool = False,
 ) -> tuple[int, dict]:
-    """pixa_names: name the field percent_pxs, as a Pixa node with hardfork 32 code does (percent_hbd before)."""
+    """pixa_names: name the field percent_pxs, as a Pixa node with hardfork 31 code does (percent_hbd before)."""
     extensions = []
     if beneficiaries:
         extensions.append(
@@ -163,7 +163,7 @@ def account_update2(account: str, posting_json_metadata: dict | None = None) -> 
 def author_reward(
     author: str, permlink: str, hbd: str, hive: str, vests: str, *, pixa_names: bool = False
 ) -> tuple[int, dict]:
-    """pixa_names: pxs_payout / pixa_payout, as a Pixa node with hardfork 32 code names them."""
+    """pixa_names: pxs_payout / pixa_payout, as a Pixa node with hardfork 31 code names them."""
     return AUTHOR_REWARD, {
         'author': author,
         'permlink': permlink,
@@ -178,7 +178,9 @@ def author_reward(
 # ----------------------------------------------------------------- NFTs
 # nft_operation carries one action; a purchase is followed by the virtual operations
 # nft_sold (always) and nft_royalty (when the creator is paid a royalty).
-NFT_NEVER = '2106-02-07T06:28:15'  # time_point_sec::maximum(): an offer that does not expire
+# An offer that does not expire carries time_point_sec::maximum(), which is 2106-02-07T06:28:15. The
+# node and HAF write it "1969-12-31T23:59:59": fc counts in 32 signed bits when it writes a time.
+NFT_NEVER = '1969-12-31T23:59:59'
 
 
 def _nft(account: str, action: str, **value: Any) -> tuple[int, dict]:

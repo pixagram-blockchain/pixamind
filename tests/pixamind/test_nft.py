@@ -351,3 +351,43 @@ def test_reserve(synced, chain, indexer):
     assert [e['nft_id'] for e in market['editions']] == ['@alice/cat/0', '@alice/cat/2', '@alice/cat/3']
     (reserved,) = synced.result('pixamind_nft.get_nfts', {'nft': '@alice/cat/6'})['nfts']
     assert (reserved['owner'], reserved.get('reserve')) == ('alice', True)
+
+
+# The node writes a time after 2038-01-19T03:14:07 wrapped: fc counts in 32 signed bits, so an
+# offer that never expires (chain.NFT_NEVER, what every nft_list above carries) is
+# "1969-12-31T23:59:59" in the JSON the node and HAF produce, and an offer that ends on
+# 2072-01-28T16:51:12 is "1935-12-23T10:22:56".
+NODE_2072 = '1935-12-23T10:22:56'
+
+
+def test_expiration_as_the_node_writes_it(synced, chain, indexer):
+    """An offer without an end stays on sale, and one that ends after 2038 ends when it says."""
+    chain.add(
+        16,
+        nft_list('alice', 'alice', 'cat', '10.000', edition=0),
+        nft_list('alice', 'alice', 'cat', '20.000', edition=7),
+        nft_list('alice', 'alice', 'cat', '30.000', expiration=NODE_2072, edition=8),
+        nft_list('alice', 'alice', 'cat', '40.000', expiration='2031-06-01T00:00:00', edition=9),
+    )
+    indexer.process_live(16)
+    (cat,) = synced.result('pixamind_nft.get_nfts', {'nft': '@alice/cat/0'})['nfts']
+    offer = cat['reserve_offer']
+    assert (offer['price'], offer.get('expiration')) == ('10.000 PXS', None)
+    (seven,) = synced.result('pixamind_nft.get_nfts', {'nft': '@alice/cat/7'})['nfts']
+    assert (seven['listed'], seven['price'], seven.get('expiration')) == (True, '20.000 PXS', None)
+    (eight,) = synced.result('pixamind_nft.get_nfts', {'nft': '@alice/cat/8'})['nfts']
+    assert (eight['listed'], eight['price'], eight['expiration']) == (True, '30.000 PXS', '2072-01-28T16:51:12')
+    (nine,) = synced.result('pixamind_nft.get_nfts', {'nft': '@alice/cat/9'})['nfts']
+    assert (nine['listed'], nine['expiration']) == (True, '2031-06-01T00:00:00')
+    market = synced.result('pixamind_nft.list_market', {'sort': 'price', 'creator': 'alice'})
+    assert [e['nft_id'] for e in market['editions']][:4] == [
+        '@alice/cat/0',
+        '@alice/cat/7',
+        '@alice/cat/8',
+        '@alice/cat/9',
+    ]
+    stored = synced.all(
+        'SELECT edition, expiration FROM pixamind.nft_editions '
+        "WHERE author = 'alice' AND permlink = 'cat' AND edition IN (7, 8, 9) ORDER BY edition"
+    )
+    assert [str(row[1]) for row in stored] == ['2106-02-07 06:28:15', '2072-01-28 16:51:12', '2031-06-01 00:00:00']
