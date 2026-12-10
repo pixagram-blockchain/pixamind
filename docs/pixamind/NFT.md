@@ -1,6 +1,6 @@
 # NFTs
 
-Pixa has native NFTs since chain hardfork 32: a post is minted with 1 to 10,000 copies, and
+Pixa has native NFTs since chain hardfork 31: a post is minted with 1 to 10,000 copies, and
 each copy is offered, bought, given away or burned with one chain operation,
 `nft_operation` (id 37). Pixamind indexes those operations and serves what a marketplace
 needs on top of the node: the history of each NFT, its market summary, its copies page by
@@ -99,7 +99,10 @@ the methods use: `--ignore result.nft_minted --ignore 'result.*.nft_minted'
 Lists return `next_start` and `has_more`; pass `next_start` back as `start` and treat it as
 opaque. Lists take at most 100 entries per call (`get_history` 1,000). "For sale" compares
 the offer's expiration with `hivemind_app.head_block_time()`, never `now()`. A value that
-does not apply is left out of an object rather than set to `null`. Objects describe the
+does not apply is left out of an object rather than set to `null`: an offer that never expires
+has no `expiration`. (In operations the node and HAF write a time after 2038-01-19T03:14:07
+as a date before 1970 — "never" is `1969-12-31T23:59:59` — and `pixamind.nft_chain_time()`
+reads it back as the time it stands for; the API gives real dates.) Objects describe the
 license by `license_size` and `license_sha256` only; the text is for `get_license`.
 
 `get_nfts` with `{"nft": "@carol/drop/0"}`, an NFT with 5 copies: carol offered her reserve at

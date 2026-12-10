@@ -1,4 +1,4 @@
-"""Operations as a Pixa node with hardfork 32 code writes them.
+"""Operations as a Pixa node with hardfork 31 code writes them.
 
 That node names the PXS and PIXA fields after Pixa (percent_pxs, pxs_payout, pixa_payout); earlier
 nodes, and HAF built on them, use Hive's names (percent_hbd, hbd_payout, hive_payout). Pixamind reads

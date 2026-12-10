@@ -1,4 +1,4 @@
--- Pixamind runtime: native NFTs (Pixa chain hardfork 32).
+-- Pixamind runtime: native NFTs (Pixa chain hardfork 31).
 --
 -- On chain a post is minted, listed, unlisted, bought and transferred with one operation,
 -- nft_operation (id 37), whose `action` says which. A purchase also produces the virtual operation
@@ -44,6 +44,18 @@
 -- The chain's "never" (time_point_sec::maximum()), the default expiration of an offer.
 CREATE OR REPLACE FUNCTION pixamind.nft_never()
 RETURNS TIMESTAMP LANGUAGE sql IMMUTABLE AS $$ SELECT TIMESTAMP '2106-02-07 06:28:15' $$;
+
+-- A time of an operation, as the node and HAF write it in JSON. fc counts the seconds in 32 signed
+-- bits when it writes a time, so a time after 2038-01-19T03:14:07 comes out 2^32 seconds early:
+-- the chain's "never" is written 1969-12-31T23:59:59, and an offer that ends in 2072 is written
+-- as a day of 1935. No block is that old, so a time before 1970 is always one of those. (The node
+-- reads those spellings back as the late times they stand for, and refuses 2106-02-07T06:28:15.)
+CREATE OR REPLACE FUNCTION pixamind.nft_chain_time(_text TEXT)
+RETURNS TIMESTAMP LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN _text::TIMESTAMP < TIMESTAMP '1970-01-01 00:00:00'
+              THEN _text::TIMESTAMP + INTERVAL '4294967296 seconds'
+              ELSE _text::TIMESTAMP END
+$$;
 
 -- "250.000 PXS"-style text of a price, a royalty, a fee or a total; NULL without an amount.
 CREATE OR REPLACE FUNCTION pixamind.nft_amount_text(_amount NUMERIC)
@@ -185,7 +197,7 @@ BEGIN
     UNION ALL
     SELECT a.id, a.block_num, 'list', a.a->>'author', a.a->>'permlink', (a.a->>'edition')::INT,
            a.account, NULL, pixamind.nai_value(a.a->'price'), NULL, NULL,
-           (a.a->>'expiration')::TIMESTAMP, NULL, NULL, NULL
+           pixamind.nft_chain_time(a.a->>'expiration'), NULL, NULL, NULL
     FROM actions a WHERE a.kind = 'nft_list'
     UNION ALL
     SELECT a.id, a.block_num, 'unlist', a.a->>'author', a.a->>'permlink', (a.a->>'edition')::INT,
