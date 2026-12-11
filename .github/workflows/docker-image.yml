@@ -1,0 +1,128 @@
+# Builds the Docker image of the indexer and its API, the one API nodes run (pixadock/hivemind), and
+# checks it. The image keeps the name it has on Docker Hub; the `pixagram-node` setup pins it.
+#
+#   a pull request that touches what the image is made from   builds and checks the image; pushes nothing
+#   a published release (tag vX.Y.Z)                           builds, checks, pushes pixadock/hivemind:X.Y.Z
+#   run by hand                                                builds and checks; pushes under the tag given
+#                                                              when asked, and moves `mainnet` when asked
+#
+# Pushing needs two secrets, of this repository or of the organization:
+#   DOCKERHUB_USERNAME   a Docker Hub account that can write to pixadock/hivemind
+#   DOCKERHUB_TOKEN      an access token of that account (Read & Write)
+name: Docker image
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+      - scripts/**
+      - hive/**
+      - pixamind/**
+      - reputation_tracker
+      - hafah
+      - setup.py
+      - setup.cfg
+      - pyproject.toml
+      - .github/workflows/docker-image.yml
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to push the image under, for example 1.31.1 (needed with push)
+        type: string
+        default: ""
+      push:
+        description: Push the image to Docker Hub as pixadock/hivemind:<tag>
+        type: boolean
+        default: false
+      mainnet:
+        description: Also move the tag `mainnet` to this image (with push)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: pixadock/hivemind
+
+jobs:
+  image:
+    name: Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out the sources and their submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0 # the version of the package is taken from git
+
+      - name: The tag of the image
+        id: tag
+        env:
+          GIVEN: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = release ]; then tag="${GITHUB_REF_NAME#v}"; else tag="$GIVEN"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "api_version=${tag:-0.0.0-dev}" >> "$GITHUB_OUTPUT"
+
+      - name: Build the image
+        run: |
+          docker build --progress=plain --target=instance \
+            --build-arg API_VERSION="${{ steps.tag.outputs.api_version }}" \
+            --build-arg BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --build-arg GIT_COMMIT_SHA="$GITHUB_SHA" \
+            --build-arg GIT_CURRENT_BRANCH="$GITHUB_REF_NAME" \
+            --build-arg GIT_LAST_COMMIT_DATE="$(git log -1 --format=%cI)" \
+            --tag "$IMAGE:build" .
+          docker image ls "$IMAGE"
+
+      # The image has to hold the indexer with its commands, PostgREST, and the two applications it
+      # installs beside itself.
+      - name: Check what the image holds
+        run: |
+          docker run --rm --entrypoint /bin/bash "$IMAGE:build" -c '
+            set -e
+            source /home/hivemind/.hivemind-venv/bin/activate
+            pixamind --help > /dev/null
+            pixamind sync --help > /dev/null
+            postgrest --version
+            test -f /home/hivemind/app/reputation_tracker/scripts/install_app.sh
+            test -d /home/hivemind/app/hafah
+            test -x /home/hivemind/docker_entrypoint.sh
+          '
+
+      - name: Push to Docker Hub
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.push)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          MOVE_MAINNET: ${{ github.event_name == 'workflow_dispatch' && inputs.mainnet }}
+        run: |
+          if [ -z "$TAG" ]; then
+            echo "::error::No tag was given: nothing was pushed."
+            exit 1
+          fi
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::The secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not set: nothing was pushed."
+            exit 1
+          fi
+          echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          docker tag "$IMAGE:build" "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG"
+          echo "Pushed $IMAGE:$TAG" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$MOVE_MAINNET" = true ]; then
+            docker tag "$IMAGE:build" "$IMAGE:mainnet"
+            docker push "$IMAGE:mainnet"
+            echo "Moved $IMAGE:mainnet to $TAG" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          docker logout
