@@ -5,7 +5,7 @@
 name: 'hivemind-test'
 services:
   haf:
-    image: ${HAF_IMAGE_NAME:-pixarex/pixagram-haf:mainnet}
+    image: ${HAF_IMAGE_NAME:-pixarex/haf:mainnet}
     entrypoint: /home/hived/docker_entrypoint.sh
     command: ["--skip-hived"]
     environment:

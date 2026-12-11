@@ -4,7 +4,7 @@ name: 'pixamind-sync'
 
 services:
   haf:
-    image: ${HAF_IMAGE:-pixarex/pixagram-haf:mainnet}
+    image: ${HAF_IMAGE:-pixarex/haf:mainnet}
     entrypoint: /home/hived/docker_entrypoint.sh
     command: ["--skip-hived"]
     environment:
