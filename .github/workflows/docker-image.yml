@@ -92,18 +92,16 @@ jobs:
             exit 1
           fi
           docker logout > /dev/null
-          bearer=$(jq -n --arg u "$DOCKERHUB_USERNAME" --arg t "$DOCKERHUB_TOKEN" '{identifier: $u, secret: $t}' \
-            | curl -s -m 30 -X POST https://hub.docker.com/v2/auth/token -H 'Content-Type: application/json' -d @- \
-            | jq -r '.access_token // empty' 2> /dev/null || true)
-          write=unknown
-          if [ -n "$bearer" ]; then
-            write=$(curl -s -m 30 -H "Authorization: Bearer $bearer" "https://hub.docker.com/v2/repositories/$IMAGE/" \
-              | jq -r 'if .permissions then (.permissions.write | tostring) else "unknown" end' 2> /dev/null || echo unknown)
-          fi
-          case "$write" in
-            true)  echo "Docker Hub sign-in: works, and the account can write to $IMAGE." | tee -a "$GITHUB_STEP_SUMMARY" ;;
-            false) echo "::error::The Docker Hub sign-in works, but the account cannot write to $IMAGE."; exit 1 ;;
-            *)     echo "Docker Hub sign-in: works. Docker Hub did not say whether the account can write to $IMAGE; the push will tell." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          # ask the registry, as `docker push` does, what these credentials may do with the repository
+          actions=$(curl -s -m 30 -u "$DOCKERHUB_USERNAME:$DOCKERHUB_TOKEN" \
+              "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$IMAGE:pull,push" \
+            | jq -r '.token // empty' \
+            | jq -rR --arg image "$IMAGE" 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson
+                | [.access[]? | select(.name == $image) | .actions[]] | join(",")' 2> /dev/null || true)
+          case ",$actions," in
+            *,push,*) echo "Docker Hub sign-in: works, and it may push to $IMAGE." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            ,,)       echo "Docker Hub sign-in: works. The registry did not say what it may do with $IMAGE; the push will tell." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *)        echo "::error::The Docker Hub sign-in works, but it may not push to $IMAGE (it may: $actions). Give the token write access to that repository."; exit 1 ;;
           esac
 
       - name: The tag of the image
