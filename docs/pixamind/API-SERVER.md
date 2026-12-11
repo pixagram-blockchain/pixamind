@@ -139,7 +139,7 @@ With Docker Compose, one service replaces the PostgREST and rewriter containers:
 
 ```yaml
   pixamind-api:
-    image: pixadock/pixamind-api:latest        # docker build -f Dockerfile.api .
+    image: pixarex/pixamind-api:latest        # docker build -f Dockerfile.api .
     environment:
       PIXAMIND_API_DATABASE_URL: postgresql://hivemind@haf:5432/haf_block_log
     ports:

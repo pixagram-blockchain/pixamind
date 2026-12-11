@@ -117,10 +117,11 @@ With `pixamind-api` in place of PostgREST ([API-SERVER.md](API-SERVER.md)), its 
 ### Logs
 
 Massive batches log `[PHASE-SUMMARY] blocks=a-b total=…s load=… posts=… pixamind=…`;
-live blocks log `[PROCESS LIVE SQL] blocks n-n in …s`. Summarise a log with:
+live blocks log `[PROCESS LIVE SQL] blocks n-n in …s`. Summarise a log (for the API node setup,
+`docker compose logs pixamind_sync > pixamind_sync.log`) with:
 
 ```bash
-pixamind sync-report hivemind_sync.log
+pixamind sync-report pixamind_sync.log
 ```
 
 ## When a Pixamind step fails

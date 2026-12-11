@@ -1,13 +1,16 @@
-# Builds the Docker image of the indexer and its API (pixadock/pixamind) and checks it. API nodes run
+# Builds the Docker image of the indexer and its API (pixarex/pixamind) and checks it. API nodes run
 # it in place of pixadock/hivemind (docs/pixamind/MIGRATION.md); the `pixagram-node` setup pins it.
 #
 #   a pull request that touches what the image is made from   builds and checks the image; pushes nothing
-#   a published release (tag vX.Y.Z)                           builds, checks, pushes pixadock/pixamind:X.Y.Z
+#   a published release (tag vX.Y.Z)                           builds, checks, pushes pixarex/pixamind:X.Y.Z
+#                                                              and moves the tag `mainnet` to it, the tag
+#                                                              the compose files here default to; a
+#                                                              pre-release does not move `mainnet`
 #   run by hand                                                builds and checks; pushes under the tag given
 #                                                              when asked, and moves `mainnet` when asked
 #
 # Pushing needs two secrets, of this repository or of the organization:
-#   DOCKERHUB_USERNAME   a Docker Hub account that can write to pixadock/pixamind (the repository has
+#   DOCKERHUB_USERNAME   a Docker Hub account that can write to pixarex/pixamind (the repository has
 #                        to exist on Docker Hub, or the account has to be allowed to create it)
 #   DOCKERHUB_TOKEN      an access token of that account (Read & Write)
 name: Docker image
@@ -36,7 +39,7 @@ on:
         type: string
         default: ""
       push:
-        description: Push the image to Docker Hub as pixadock/pixamind:<tag>
+        description: Push the image to Docker Hub as pixarex/pixamind:<tag>
         type: boolean
         default: false
       mainnet:
@@ -52,7 +55,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: pixadock/pixamind
+  IMAGE: pixarex/pixamind
 
 jobs:
   image:
@@ -65,6 +68,41 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0 # the version of the package is taken from git
+
+      # Before the long build: a release must not compile for half an hour and then fail at the push.
+      # With the secrets set, this signs in to Docker Hub as the push will and asks what the account may
+      # do with the image's repository. Without them (a pull request from a fork has none) it says so.
+      - name: Check the Docker Hub sign-in
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          WILL_PUSH: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            if [ "$WILL_PUSH" = true ]; then
+              echo "::error::The secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set for this repository: nothing could be pushed."
+              exit 1
+            fi
+            echo "::warning::The secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set for this repository. A release could not push $IMAGE."
+            echo "Docker Hub sign-in: the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set for this repository." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin > /dev/null 2> login.err; then
+            echo "::error::Docker Hub refused the sign-in with DOCKERHUB_USERNAME and DOCKERHUB_TOKEN: $(tail -n 1 login.err)"
+            exit 1
+          fi
+          docker logout > /dev/null
+          # ask the registry, as `docker push` does, what these credentials may do with the repository
+          actions=$(curl -s -m 30 -u "$DOCKERHUB_USERNAME:$DOCKERHUB_TOKEN" \
+              "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$IMAGE:pull,push" \
+            | jq -r '.token // empty' \
+            | jq -rR --arg image "$IMAGE" 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson
+                | [.access[]? | select(.name == $image) | .actions[]] | join(",")' 2> /dev/null || true)
+          case ",$actions," in
+            *,push,*) echo "Docker Hub sign-in: works, and it may push to $IMAGE." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            ,,)       echo "Docker Hub sign-in: works. The registry did not say what it may do with $IMAGE; the push will tell." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *)        echo "::error::The Docker Hub sign-in works, but it may not push to $IMAGE (it may: $actions). Give the token write access to that repository."; exit 1 ;;
+          esac
 
       - name: The tag of the image
         id: tag
@@ -107,7 +145,7 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
-          MOVE_MAINNET: ${{ github.event_name == 'workflow_dispatch' && inputs.mainnet }}
+          MOVE_MAINNET: ${{ (github.event_name == 'workflow_dispatch' && inputs.mainnet) || (github.event_name == 'release' && !github.event.release.prerelease) }}
         run: |
           if [ -z "$TAG" ]; then
             echo "::error::No tag was given: nothing was pushed."
