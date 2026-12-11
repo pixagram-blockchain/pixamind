@@ -61,7 +61,7 @@ pixamind sync --database-url=postgresql://hivemind@localhost:5432/haf_block_log 
 pixamind info | integrity | events | history | corpus | apidiff | bench | sync-report   (--help each)
 ```
 
-Docker: `docker build -t pixadock/pixamind:local .`; entrypoint commands `setup`,
+Docker: `docker build -t pixarex/pixamind:local .`; entrypoint commands `setup`,
 `install_app`, `uninstall_app`, `sync`, `server` (see `docker/docker_entrypoint.sh`).
 
 ## Writing SQL

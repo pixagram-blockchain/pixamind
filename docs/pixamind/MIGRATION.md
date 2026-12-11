@@ -12,7 +12,7 @@ upstream), and the additions.
 | Repository | `pixagram-blockchain/hivemind` | `pixagram-blockchain/pixamind` |
 | Python distribution | `hivemind` | `pixamind` (packages `hive` + `pixamind`) |
 | Command | `hive sync` | `pixamind sync` (`hive` still installed) |
-| Docker image | `pixadock/hivemind` | `pixadock/pixamind` |
+| Docker image | `pixadock/hivemind` | `pixarex/pixamind` |
 | Entrypoint commands | `setup`, `install_app`, `uninstall_app`, `sync`, `server` | unchanged |
 | Chain symbols | `HIVEMIND_HIVE_SYMBOL`, `HIVEMIND_HBD_SYMBOL` | `PIXAMIND_HIVE_SYMBOL`, `PIXAMIND_HBD_SYMBOL` (old names still read) |
 | Default symbols | HIVE / HBD | PIXA / PXS |
@@ -42,7 +42,7 @@ in the first release). Other HAF applications and operator scripts that know
 
 ## Upgrading a node
 
-1. Build or pull `pixadock/pixamind` (see the README) and point the compose file at it.
+1. Build or pull `pixarex/pixamind` (see the README) and point the compose file at it.
 2. Stop `sync`, then run the `setup` command once with the HAF admin URL, as for any
    Hivemind upgrade. It creates the `pixamind` schema (creating a schema needs the admin
    role; the sync role usually cannot) and switches the `hivemind_app` context to
@@ -65,9 +65,9 @@ build's fork-manager registrations, which stay after `setup` and keep massive sy
 dropping indexes and foreign keys. About 1.2M blocks in October 2026, a short job:
 
 ```bash
-docker run --rm ... pixadock/pixamind:<tag> uninstall_app --database-admin-url=postgresql://haf_admin@haf/haf_block_log
-docker run --rm ... pixadock/pixamind:<tag> setup --database-admin-url=postgresql://haf_admin@haf/haf_block_log
-docker run -d   ... pixadock/pixamind:<tag> sync --database-url=postgresql://hivemind@haf/haf_block_log
+docker run --rm ... pixarex/pixamind:<tag> uninstall_app --database-admin-url=postgresql://haf_admin@haf/haf_block_log
+docker run --rm ... pixarex/pixamind:<tag> setup --database-admin-url=postgresql://haf_admin@haf/haf_block_log
+docker run -d   ... pixarex/pixamind:<tag> sync --database-url=postgresql://hivemind@haf/haf_block_log
 ```
 
 Before switching API traffic, compare the new node with the old one (see

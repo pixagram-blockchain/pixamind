@@ -1,10 +1,10 @@
 # pixamind-api: Pixamind's JSON-RPC and REST API server, in place of PostgREST
 # and the nginx rewriter (docs/pixamind/API-SERVER.md).
 #
-#   docker build -f Dockerfile.api -t pixadock/pixamind-api:local .
+#   docker build -f Dockerfile.api -t pixarex/pixamind-api:local .
 #   docker run -p 8080:8080 -p 3001:3001 \
 #     -e PIXAMIND_API_DATABASE_URL=postgresql://hivemind@haf:5432/haf_block_log \
-#     pixadock/pixamind-api:local
+#     pixarex/pixamind-api:local
 FROM rust:1.97.0-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml rewrite_rules.conf ./

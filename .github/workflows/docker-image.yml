@@ -1,13 +1,16 @@
-# Builds the Docker image of the indexer and its API (pixadock/pixamind) and checks it. API nodes run
+# Builds the Docker image of the indexer and its API (pixarex/pixamind) and checks it. API nodes run
 # it in place of pixadock/hivemind (docs/pixamind/MIGRATION.md); the `pixagram-node` setup pins it.
 #
 #   a pull request that touches what the image is made from   builds and checks the image; pushes nothing
-#   a published release (tag vX.Y.Z)                           builds, checks, pushes pixadock/pixamind:X.Y.Z
+#   a published release (tag vX.Y.Z)                           builds, checks, pushes pixarex/pixamind:X.Y.Z
+#                                                              and moves the tag `mainnet` to it, the tag
+#                                                              the compose files here default to; a
+#                                                              pre-release does not move `mainnet`
 #   run by hand                                                builds and checks; pushes under the tag given
 #                                                              when asked, and moves `mainnet` when asked
 #
 # Pushing needs two secrets, of this repository or of the organization:
-#   DOCKERHUB_USERNAME   a Docker Hub account that can write to pixadock/pixamind (the repository has
+#   DOCKERHUB_USERNAME   a Docker Hub account that can write to pixarex/pixamind (the repository has
 #                        to exist on Docker Hub, or the account has to be allowed to create it)
 #   DOCKERHUB_TOKEN      an access token of that account (Read & Write)
 name: Docker image
@@ -36,7 +39,7 @@ on:
         type: string
         default: ""
       push:
-        description: Push the image to Docker Hub as pixadock/pixamind:<tag>
+        description: Push the image to Docker Hub as pixarex/pixamind:<tag>
         type: boolean
         default: false
       mainnet:
@@ -52,7 +55,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: pixadock/pixamind
+  IMAGE: pixarex/pixamind
 
 jobs:
   image:
@@ -107,7 +110,7 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
-          MOVE_MAINNET: ${{ github.event_name == 'workflow_dispatch' && inputs.mainnet }}
+          MOVE_MAINNET: ${{ (github.event_name == 'workflow_dispatch' && inputs.mainnet) || (github.event_name == 'release' && !github.event.release.prerelease) }}
         run: |
           if [ -z "$TAG" ]; then
             echo "::error::No tag was given: nothing was pushed."

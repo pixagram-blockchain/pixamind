@@ -57,21 +57,21 @@ like Hivemind. The order is HAF → reputation_tracker → Pixamind.
 
 ```bash
 # install (once per upgrade; needs the HAF admin role)
-docker run --rm --network=haf pixadock/pixamind:<tag> setup \
+docker run --rm --network=haf pixarex/pixamind:<tag> setup \
   --database-admin-url=postgresql://haf_admin@haf:5432/haf_block_log
 
 # indexer
-docker run -d --network=haf --name=pixamind pixadock/pixamind:<tag> sync \
+docker run -d --network=haf --name=pixamind pixarex/pixamind:<tag> sync \
   --database-url=postgresql://hivemind@haf:5432/haf_block_log --prometheus-port 11011
 
 # API (PostgREST) and the JSON-RPC rewriter
-docker run -d --network=haf --name=pixamind-server pixadock/pixamind:<tag> server \
+docker run -d --network=haf --name=pixamind-server pixarex/pixamind:<tag> server \
   --database-url=postgresql://hivemind@haf:5432/haf_block_log
 docker run -d --network=haf -p 8080:80 --name=pixamind-rewriter <rewriter image>
 
 # or, in place of the two containers above, the Rust API server
-docker build -f Dockerfile.api -t pixadock/pixamind-api:local .
-docker run -d --network=haf -p 8080:8080 --name=pixamind-api pixadock/pixamind-api:local \
+docker build -f Dockerfile.api -t pixarex/pixamind-api:local .
+docker run -d --network=haf -p 8080:8080 --name=pixamind-api pixarex/pixamind-api:local \
   --database-url=postgresql://hivemind@haf:5432/haf_block_log
 
 curl -s localhost:8080 -H 'Content-Type: application/json' \
@@ -81,8 +81,8 @@ curl -s localhost:8080 -H 'Content-Type: application/json' \
 Build the images from this repository (`git clone --recurse-submodules`):
 
 ```bash
-docker build -t pixadock/pixamind:local .
-docker build -t pixadock/pixamind-rewriter:local -f Dockerfile.rewriter .
+docker build -t pixarex/pixamind:local .
+docker build -t pixarex/pixamind-rewriter:local -f Dockerfile.rewriter .
 ```
 
 Coming from `pixagram-blockchain/hivemind`? Read [MIGRATION.md](docs/pixamind/MIGRATION.md)
