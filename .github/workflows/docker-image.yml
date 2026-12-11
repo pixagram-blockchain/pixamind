@@ -69,6 +69,43 @@ jobs:
           submodules: recursive
           fetch-depth: 0 # the version of the package is taken from git
 
+      # Before the long build: a release must not compile for half an hour and then fail at the push.
+      # With the secrets set, this signs in to Docker Hub as the push will and asks what the account may
+      # do with the image's repository. Without them (a pull request from a fork has none) it says so.
+      - name: Check the Docker Hub sign-in
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          WILL_PUSH: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            if [ "$WILL_PUSH" = true ]; then
+              echo "::error::The secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set for this repository: nothing could be pushed."
+              exit 1
+            fi
+            echo "::warning::The secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set for this repository. A release could not push $IMAGE."
+            echo "Docker Hub sign-in: the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set for this repository." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin > /dev/null 2> login.err; then
+            echo "::error::Docker Hub refused the sign-in with DOCKERHUB_USERNAME and DOCKERHUB_TOKEN: $(tail -n 1 login.err)"
+            exit 1
+          fi
+          docker logout > /dev/null
+          bearer=$(jq -n --arg u "$DOCKERHUB_USERNAME" --arg t "$DOCKERHUB_TOKEN" '{identifier: $u, secret: $t}' \
+            | curl -s -m 30 -X POST https://hub.docker.com/v2/auth/token -H 'Content-Type: application/json' -d @- \
+            | jq -r '.access_token // empty' 2> /dev/null || true)
+          write=unknown
+          if [ -n "$bearer" ]; then
+            write=$(curl -s -m 30 -H "Authorization: Bearer $bearer" "https://hub.docker.com/v2/repositories/$IMAGE/" \
+              | jq -r 'if .permissions then (.permissions.write | tostring) else "unknown" end' 2> /dev/null || echo unknown)
+          fi
+          case "$write" in
+            true)  echo "Docker Hub sign-in: works, and the account can write to $IMAGE." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            false) echo "::error::The Docker Hub sign-in works, but the account cannot write to $IMAGE."; exit 1 ;;
+            *)     echo "Docker Hub sign-in: works. Docker Hub did not say whether the account can write to $IMAGE; the push will tell." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
       - name: The tag of the image
         id: tag
         env:
