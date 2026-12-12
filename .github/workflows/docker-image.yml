@@ -1,5 +1,5 @@
 # Builds the Docker image of the indexer and its API (pixarex/pixamind) and checks it. API nodes run
-# it in place of pixadock/hivemind (docs/pixamind/MIGRATION.md); the `pixagram-node` setup pins it.
+# it in place of pixadock/hivemind (docs/pixamind/MIGRATION.md); the `pixa-node-api` setup pins it.
 #
 #   a pull request that touches what the image is made from   builds and checks the image; pushes nothing
 #   a published release (tag vX.Y.Z)                           builds, checks, pushes pixarex/pixamind:X.Y.Z
