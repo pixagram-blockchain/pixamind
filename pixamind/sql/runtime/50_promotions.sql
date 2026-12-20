@@ -1,19 +1,48 @@
 -- Pixamind runtime: paid post promotion (the "Promoted" feed).
 --
 -- A promotion is a transfer of the stable token (PXS on Pixa, NAI @@000000013)
--- to @null with the memo "@author/permlink". The chain burns what @null
+-- to @null whose memo is the address of a post, "/category/@author/permlink"
+-- (what the API prints as the post's `url`). The chain burns what @null
 -- receives, so promoting needs no consensus change: it is an indexer feature.
 -- Steem's hivemind had it; Hive removed it from hivemind in January 2025;
--- Pixamind restores it with the same rules:
+-- Pixamind restores it with the same rules, and one more way to write the memo:
 --   * transfer_operation only, to null, in the stable token only;
---   * the memo is exactly "@author/permlink", nothing before or after it;
+--   * the memo is the post's address and nothing else, not even a space. Its
+--     leading slash and its category can each be left out, so the memo Steem
+--     used, "@author/permlink", counts as it always did
+--     (pixamind.promotion_memo_post);
 --   * the target is a root post that is not deleted and was created in that
 --     block or earlier (the rule votes follow, so a batch of 1,000 blocks
---     counts a burn the same way as block by block);
+--     counts a burn the same way as block by block). It is found by author and
+--     permlink, which name one post; the category is there for whoever reads
+--     the memo and is not compared with the post's;
 --   * every burn on a post adds up, whoever sent it; the post is listed until
 --     its payout and keeps its total afterwards.
 -- A burn that matches no such post is recorded with post_id NULL: it ranks
 -- nothing. Every bridge and condenser post object carries `promoted`.
+
+-- The post a promotion memo names, as {author, permlink}; NULL when the memo
+-- is not a promotion memo. This is the whole memo rule:
+--
+--   /pixelart/@alice/cat    the post's address
+--   pixelart/@alice/cat     ... without its leading slash
+--   @alice/cat              ... without its category (Steem's memo)
+--
+-- The category is one path segment that does not begin with "@". Up to version
+-- 1.0.0 only "@author/permlink" counted: a node that runs an older version does
+-- not count a burn whose memo has a category (pixamind_api.get_info lists the
+-- forms a node counts under features.promotion_memos).
+CREATE OR REPLACE FUNCTION pixamind.promotion_memo_post(_memo TEXT)
+RETURNS TEXT[] LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
+$$ SELECT regexp_match(_memo, '^/?(?:[^/@\s][^/\s]{0,254}/)?@([a-z0-9.-]{3,16})/([^/\s]{1,255})$') $$;
+
+-- The memos this version counts, by name and the one to write first (each also
+-- counts without its leading slash). A client asks for them before it writes
+-- the address (features.promotion_memos of pixamind_api.get_info): the PXS of a
+-- memo a node does not read is burned without promoting anything there.
+CREATE OR REPLACE FUNCTION pixamind.promotion_memo_forms()
+RETURNS JSONB LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
+$$ SELECT '["/category/@author/permlink", "@author/permlink"]'::JSONB $$;
 
 -- Index the promotions of blocks [_first, _last] and refresh the totals of the
 -- posts they touch. Returns the number of promotion payments found.
@@ -42,9 +71,9 @@ BEGIN
       AND ho.body_value->'amount'->>'nai' = '@@000000013'     -- stable token only
   ),
   parsed AS (
-    SELECT p.*, split_part(substr(p.memo, 2), '/', 1) AS author, split_part(substr(p.memo, 2), '/', 2) AS permlink
-    FROM payments p
-    WHERE p.memo ~ '^@[a-z0-9.-]{3,16}/[^/\s]{1,255}$' AND p.amount > 0
+    SELECT p.id, p.block_num, p.sender, p.amount, p.post[1] AS author, p.post[2] AS permlink
+    FROM (SELECT pay.*, pixamind.promotion_memo_post(pay.memo) AS post FROM payments pay) p
+    WHERE p.post IS NOT NULL AND p.amount > 0
   ),
   inserted AS (
     INSERT INTO pixamind.post_promotions (op_id, block_num, created_at, sender, author, permlink, post_id, amount)

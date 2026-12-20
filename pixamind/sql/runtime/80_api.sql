@@ -94,6 +94,9 @@ BEGIN
       'events', pixamind.get_setting('events', 'false')::BOOLEAN,
       'events_keep_blocks', pixamind.get_setting('events_keep_blocks', '0')::INT,
       'promotions', pixamind.get_setting('promotions', 'true')::BOOLEAN,
+      -- the promotion memos this node counts (none when it does not index promotions)
+      'promotion_memos', CASE WHEN pixamind.get_setting('promotions', 'true')::BOOLEAN
+                              THEN pixamind.promotion_memo_forms() ELSE '[]'::JSONB END,
       'nfts', pixamind.get_setting('nfts', 'true')::BOOLEAN,
       'telemetry', pixamind.get_setting('telemetry', 'true')::BOOLEAN,
       'feed_cache', pixamind.get_setting('feed_cache', 'false')::BOOLEAN,

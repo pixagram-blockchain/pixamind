@@ -18,7 +18,7 @@ can be rebuilt from them.
 
 | | |
 |---|---|
-| **Promoted posts** | Burn PXS to `@null` with memo `@author/permlink` and the post climbs the promoted feed (`bridge.get_ranked_posts` sort `promoted`). Upstream had removed it. [→](docs/pixamind/PROMOTED_POSTS.md) |
+| **Promoted posts** | Burn PXS to `@null` with the post's address as memo (`/category/@author/permlink`, or Steem's `@author/permlink`) and the post climbs the promoted feed (`bridge.get_ranked_posts` sort `promoted`). Upstream had removed it. [→](docs/pixamind/PROMOTED_POSTS.md) |
 | **Event outbox** | A cursor-paged, fork-safe stream of social events (`pixamind_api.get_events`) for Pixagram Search, the Control Tower and other services. [→](docs/pixamind/EVENTS.md) |
 | **Artwork metadata** | Format, pixel size, animation, licence and AI disclosure of each post, read from chain data (`pixamind_content.get_content_metadata`). [→](docs/pixamind/API.md#pixamind_content) |
 | **Shared feeds cache** | The feeds every visitor gets alike (trending, hot, new, promoted first pages) are computed once per block and answered from a table, byte-identical, never older than the block the API is at. [→](docs/pixamind/FEED-CACHE.md) |
