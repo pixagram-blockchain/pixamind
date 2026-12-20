@@ -77,7 +77,8 @@ No parameters.
               "jit": {"api": "off", "database": "off"}},
  "context": {"processed_block": 1234566, "irreversible_block": 1234566, "estimated_head_block": 1234567,
              "stage": "live", "forking": false, "processed_block_age_seconds": 2.1},
- "features": {"events": true, "events_keep_blocks": 864000, "promotions": true, "nfts": true, "telemetry": true,
+ "features": {"events": true, "events_keep_blocks": 864000, "promotions": true,
+              "promotion_memos": ["/category/@author/permlink", "@author/permlink"], "nfts": true, "telemetry": true,
               "feed_cache": true, "post_history": true, "post_history_backfilled": true},
  "feed_cache": {"enabled": true, "targets": 6, "fresh": 6, "failing": 0, "block": 1234566, "size_bytes": 196608},
  "event_types": ["vote", "post_created", "…"],
@@ -90,6 +91,9 @@ the database has none. `feed_cache`: the shared feeds cache
 ([FEED-CACHE.md](FEED-CACHE.md)) — `fresh` targets are served from the cache at the
 current block, `failing` ones could not be computed (the API computes them, and returns
 the same error); on a standby it only reports `"standby": true`.
+`features.promotion_memos`: the promotion memos this node counts, the one to write first
+([PROMOTED_POSTS.md](PROMOTED_POSTS.md#the-memo)); empty when it does not index
+promotions, and missing up to 1.0.0, which counts only `@author/permlink`.
 
 ### `get_metrics` — indexer health (for the Systemic Control Tower)
 

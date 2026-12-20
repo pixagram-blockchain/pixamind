@@ -4,8 +4,18 @@ The scenario (scenario.py) is indexed block by block by Blocks.process_live_bloc
 with the Pixamind hooks, then read back through the JSON-RPC API.
 """
 
+import io
+from pathlib import Path
+
 import pytest
 import scenario
+from chain import LIQUID_NAI, transfer
+from harness import app_dsn
+
+import pixamind
+from pixamind.tools import events as events_tool
+
+PROMOTIONS_SQL = Path(pixamind.__file__).parent / 'sql' / 'runtime' / '50_promotions.sql'
 
 
 @pytest.fixture
@@ -134,6 +144,178 @@ def test_promotion_payments_api(synced):
     spender = synced.result('pixamind_feed.get_promotions', {'sender': 'dave'})
     # the liquid-token transfer and the memo without '@' are not promotions
     assert spender['total'] == '2.000 PXS' and len(spender['promotions']) == 1
+
+
+# The memo of a promotion is the post's address, "/category/@author/permlink"; its leading
+# slash and its category can each be left out. (memo, the {author, permlink} it names or None)
+PROMOTION_MEMOS = [
+    ('/pixelart/@alice/cat', ['alice', 'cat']),
+    ('pixelart/@alice/cat', ['alice', 'cat']),
+    ('@alice/cat', ['alice', 'cat']),  # Steem's memo, the only one up to Pixamind 1.0.0
+    ('/@alice/cat', ['alice', 'cat']),
+    ('/portal-100001/@alice.b-1/a_Post.2', ['alice.b-1', 'a_Post.2']),
+    ('/Pixel_Art.1/@alice/cat', ['alice', 'cat']),  # a category is any one segment
+    # nothing before or after the address
+    ('/pixelart/@alice/cat/', None),
+    ('/pixelart/@alice/cat ', None),
+    (' /pixelart/@alice/cat', None),
+    ('/pixelart/@alice/cat\n', None),
+    ('promote /pixelart/@alice/cat', None),
+    ('https://pixagram.com/pixelart/@alice/cat', None),
+    ('pixagram.com/pixelart/@alice/cat', None),
+    # one category at most, and not an account
+    ('/pixelart/cats/@alice/cat', None),
+    ('//pixelart/@alice/cat', None),
+    ('/pixelart//@alice/cat', None),
+    ('/@carol/@alice/cat', None),
+    ('@carol/@alice/cat', None),
+    # an account and a permlink
+    ('/pixelart/alice/cat', None),
+    ('alice/cat', None),
+    ('/pixelart/@al/cat', None),
+    ('/pixelart/@Alice/cat', None),
+    ('/pixelart/@alice/', None),
+    ('/pixelart/@alice', None),
+    ('', None),
+    (None, None),
+]
+
+
+def test_promotion_memo_rule(sql):
+    read = [(memo, sql.one('SELECT pixamind.promotion_memo_post(%s)', memo)) for memo, _ in PROMOTION_MEMOS]
+    assert read == PROMOTION_MEMOS
+    # the longest names the chain allows still fit; one character more does not
+    author, long = 'a' * 16, 'p' * 255
+    assert sql.one('SELECT pixamind.promotion_memo_post(%s)', f'/{long}/@{author}/{long}') == [author, long]
+    assert sql.one('SELECT pixamind.promotion_memo_post(%s)', f'/{long}c/@{author}/{long}') is None
+    assert sql.one('SELECT pixamind.promotion_memo_post(%s)', f'/{long}/@{author}/{long}p') is None
+    assert sql.one('SELECT pixamind.promotion_memo_post(%s)', f'/{long}/@{author}a/{long}') is None
+
+
+def test_promotion_memo_with_category(synced, chain, indexer):
+    chain.add(
+        9,
+        transfer('dave', 'null', '0.100', '/pixelart/@alice/cat'),  # the post's address
+        transfer('dave', 'null', '0.020', 'pixelart/@alice/cat'),  # ... without its leading slash
+        transfer('dave', 'null', '0.003', '/@alice/cat'),  # ... without its category
+        transfer('carol', 'null', '0.400', '/art/@bob/blog-1'),  # posted in #blog: author and permlink name the post
+        transfer('carol', 'null', '0.700', '/pixelart/@alice/dog'),  # no such post: recorded, ranks nothing
+        # not promotions
+        transfer('dave', 'null', '5.000', '/pixelart/@alice/cat/'),
+        transfer('dave', 'null', '5.000', ' /pixelart/@alice/cat'),
+        transfer('dave', 'null', '5.000', 'https://pixagram.com/pixelart/@alice/cat'),
+        transfer('dave', 'null', '5.000', '/pixelart/cats/@alice/cat'),
+        transfer('dave', 'null', '5.000', '/@carol/@alice/cat'),
+        transfer('dave', 'null', '5.000', '/pixelart/@alice/cat', asset=LIQUID_NAI),
+        transfer('dave', 'alice', '5.000', '/pixelart/@alice/cat'),
+    )
+    for block in (7, 8, 9):
+        indexer.process_live(block)
+    assert synced.one('SELECT count(*) FROM pixamind.projection_failures') == 0
+
+    recorded = synced.all(
+        """SELECT sender, author, permlink, amount::TEXT, post_id IS NOT NULL
+             FROM pixamind.post_promotions WHERE block_num = 9 ORDER BY op_id"""
+    )
+    assert recorded == [
+        ('dave', 'alice', 'cat', '0.100', True),
+        ('dave', 'alice', 'cat', '0.020', True),
+        ('dave', 'alice', 'cat', '0.003', True),
+        ('carol', 'bob', 'blog-1', '0.400', True),
+        ('carol', 'alice', 'dog', '0.700', False),
+    ]
+    # they add to what "@author/permlink" memos burned for the same posts
+    posts = synced.result('bridge.get_ranked_posts', {'sort': 'promoted'})
+    assert [(p['url'], p['promoted']) for p in posts] == [
+        ('/blog/@bob/blog-1', '2.400 PXS'),
+        ('/pixelart/@alice/cat', '1.873 PXS'),
+    ]
+    by_tag = synced.result('bridge.get_ranked_posts', {'sort': 'promoted', 'tag': 'pixelart'})
+    assert [(p['permlink'], p['promoted']) for p in by_tag] == [('cat', '1.873 PXS')]
+    cat = synced.result('pixamind_feed.get_promotions', {'author': 'alice', 'permlink': 'cat'})
+    assert cat['promoted'] == '1.873 PXS'
+    assert [(p['sender'], p['amount']) for p in cat['promotions']] == [
+        ('dave', '0.003 PXS'),
+        ('dave', '0.020 PXS'),
+        ('dave', '0.100 PXS'),
+        ('carol', '0.250 PXS'),
+        ('carol', '1.500 PXS'),
+    ]
+    # an event says which post, as for any other memo: the category is not part of it
+    assert [e[4] for e in events(synced, type='promotion', block_num=9)] == [
+        {'sender': 'dave', 'author': 'alice', 'permlink': 'cat', 'amount': '0.100 PXS', 'post_exists': True},
+        {'sender': 'dave', 'author': 'alice', 'permlink': 'cat', 'amount': '0.020 PXS', 'post_exists': True},
+        {'sender': 'dave', 'author': 'alice', 'permlink': 'cat', 'amount': '0.003 PXS', 'post_exists': True},
+        {'sender': 'carol', 'author': 'bob', 'permlink': 'blog-1', 'amount': '0.400 PXS', 'post_exists': True},
+        {'sender': 'carol', 'author': 'alice', 'permlink': 'dog', 'amount': '0.700 PXS', 'post_exists': False},
+    ]
+
+    # a replayed block counts them again the same way
+    before = synced.all("SELECT * FROM pixamind.projection_fingerprints(ARRAY['promotions', 'promoted_posts'])")
+    assert _reprocess_pixamind(synced, 9)['failures'] == 0
+    assert synced.all("SELECT * FROM pixamind.projection_fingerprints(ARRAY['promotions', 'promoted_posts'])") == before
+
+
+# The query PROMOTED_POSTS.md gives a node that upgrades: the burns the installed rule reads
+# and the node has not recorded.
+BURNS_NOT_RECORDED = """
+SELECT ho.block_num, ho.body_value->>'memo' AS memo
+FROM hivemind_app.operations_view ho
+WHERE ho.op_type_id = 2 AND ho.body_value->>'to' = 'null'
+  AND ho.body_value->'amount'->>'nai' = '@@000000013'
+  AND pixamind.promotion_memo_post(ho.body_value->>'memo') IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM pixamind.post_promotions pp WHERE pp.op_id = ho.id)
+ORDER BY ho.block_num, ho.id;
+"""
+
+
+def test_backfill_counts_the_addresses_an_older_version_passed_over(synced, chain, indexer):
+    # Up to 1.0.0 a memo with a category was not a promotion. Block 9 is indexed under that rule...
+    chain.add(
+        9,
+        transfer('dave', 'null', '1.000', 'pixelart/@alice/cat'),
+        transfer('dave', 'null', '1.000', '/pixelart/@alice/cat'),
+        transfer('dave', 'null', '0.500', '@alice/cat'),
+    )
+    synced.run(
+        'CREATE OR REPLACE FUNCTION pixamind.promotion_memo_post(_memo TEXT) RETURNS TEXT[] LANGUAGE sql IMMUTABLE AS '
+        r"$$ SELECT regexp_match(_memo, '^@([a-z0-9.-]{3,16})/([^/\s]{1,255})$') $$"
+    )
+    for block in (7, 8, 9):
+        indexer.process_live(block)
+
+    def total():
+        return synced.result('pixamind_feed.get_promotions', {'author': 'alice', 'permlink': 'cat'})['promoted']
+
+    assert total() == '2.250 PXS'  # 1.750 + the 0.500 of the short memo
+    # ... the upgrade reinstalls the rule, and `pixamind events backfill` counts what the range holds
+    synced.run(PROMOTIONS_SQL.read_text())
+    assert total() == '2.250 PXS'
+    assert synced.all(BURNS_NOT_RECORDED) == [(9, 'pixelart/@alice/cat'), (9, '/pixelart/@alice/cat')]
+    out = io.StringIO()
+    assert events_tool.backfill(app_dsn(), 9, 9, 1000, out) == 0
+    assert 'blocks 9..9: ' in out.getvalue() and '3 promotions' in out.getvalue()
+    assert total() == '4.250 PXS'
+    promos = [e[4]['amount'] for e in events(synced, type='promotion', block_num=9)]
+    assert promos == ['1.000 PXS', '1.000 PXS', '0.500 PXS']
+    assert synced.all(BURNS_NOT_RECORDED) == []
+    # a second run changes nothing
+    assert events_tool.backfill(app_dsn(), 9, 9, 1000, io.StringIO()) == 0
+    assert total() == '4.250 PXS'
+
+
+def test_promotion_memo_forms_in_info(synced):
+    forms = ['/category/@author/permlink', '@author/permlink']
+    assert synced.one('SELECT pixamind.promotion_memo_forms()') == forms
+    assert synced.result('pixamind_api.get_info')['features']['promotion_memos'] == forms
+    # every form a node says it counts is one it reads
+    for form in forms:
+        memo = form.replace('category', 'pixelart').replace('author', 'alice').replace('permlink', 'cat')
+        assert synced.one('SELECT pixamind.promotion_memo_post(%s)', memo) == ['alice', 'cat']
+    # a node that does not index promotions counts none
+    synced.run("SELECT pixamind.set_setting('promotions', 'false')")
+    features = synced.result('pixamind_api.get_info')['features']
+    assert features['promotions'] is False and features['promotion_memos'] == []
 
 
 def test_bad_sort_lists_promoted(synced):
