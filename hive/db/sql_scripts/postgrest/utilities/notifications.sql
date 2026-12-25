@@ -25,6 +25,10 @@ BEGIN
         WHEN 15 THEN 'follow'
         WHEN 16 THEN 'mention'
         WHEN 17 THEN 'vote'
+        -- Pixamind: native NFTs (pixamind/sql/runtime/56_nft_notifications.sql)
+        WHEN 32 THEN 'nft_sold'
+        WHEN 33 THEN 'nft_royalty'
+        WHEN 34 THEN 'nft_transfer'
         ELSE NULL
     END;
 
@@ -67,6 +71,10 @@ BEGIN
         WHEN _notify_type = 'reply_comment' THEN '<src> replied to your comment'
         WHEN _notify_type = 'mention' THEN '<src> mentioned you<other_mentions>'
         WHEN _notify_type = 'vote' THEN '<src> voted on your post'
+        -- Pixamind: native NFTs; the payload names the copies and the amount
+        WHEN _notify_type = 'nft_sold' THEN '<src> bought <payload>'
+        WHEN _notify_type = 'nft_royalty' THEN '<src> paid you a royalty of <payload>'
+        WHEN _notify_type = 'nft_transfer' THEN '<src> gave you <payload>'
     END;
 
     IF _row.type_id = 17 AND _row.payload IS NOT NULL AND _row.payload <> '' THEN

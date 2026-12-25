@@ -17,7 +17,7 @@ $$
   SELECT ARRAY['accounts', 'posts', 'post_data', 'post_tags', 'votes', 'follows', 'muted', 'blacklisted',
                'follow_muted', 'follow_blacklisted', 'reblogs', 'feed_cache', 'communities', 'roles',
                'subscriptions', 'mentions', 'notifications', 'events', 'promotions', 'promoted_posts',
-               'nft_events', 'nfts', 'nft_editions']
+               'nft_events', 'nfts', 'nft_editions', 'nft_notifications']
 $$;
 
 -- SQL text of a projection: one TEXT column "r" per row.
@@ -108,6 +108,8 @@ BEGIN
        FROM hivemind_app.hive_mentions m JOIN pk k ON k.id = m.post_id
        JOIN hivemind_app.hive_accounts a ON a.id = m.account_id'
     WHEN 'notifications' THEN
+      -- hivemind's own types. Those Pixamind writes to the same table (type ids from 32) have their
+      -- own projection, so that this one still compares with an original Hivemind database.
       'WITH pk AS (' || _pk || ')
        SELECT concat_ws(''|'', n.type_id, src.name, dst.name, k.k, dk.k, n.block_num, n.created_at, n.community,
                         n.community_title, n.payload) AS r
@@ -115,7 +117,8 @@ BEGIN
        LEFT JOIN hivemind_app.hive_accounts src ON src.id = n.src
        LEFT JOIN hivemind_app.hive_accounts dst ON dst.id = n.dst
        LEFT JOIN pk k ON k.id = n.post_id
-       LEFT JOIN pk dk ON dk.id = n.dst_post_id'
+       LEFT JOIN pk dk ON dk.id = n.dst_post_id
+       WHERE n.type_id < 32'
     WHEN 'events' THEN
       'SELECT concat_ws(''|'', e.op_id, e.seq, e.block_num, e.created_at, e.type, e.account, e.target, e.payload::TEXT,
                         e.version) AS r
@@ -146,6 +149,16 @@ BEGIN
                         COALESCE(e.last_sale_op_id::TEXT, ''''), COALESCE(e.last_sale_price::TEXT, ''''),
                         COALESCE(e.last_sale_at::TEXT, '''')) AS r
        FROM pixamind.nft_editions e'
+    WHEN 'nft_notifications' THEN
+      -- 56_nft_notifications.sql. Their id and their score are a function of the chain, so both count.
+      'WITH pk AS (' || _pk || ')
+       SELECT concat_ws(''|'', n.id, n.type_id, src.name, dst.name, k.k, n.block_num, n.created_at, n.score,
+                        n.payload) AS r
+       FROM hivemind_app.hive_notification_cache n
+       LEFT JOIN hivemind_app.hive_accounts src ON src.id = n.src
+       LEFT JOIN hivemind_app.hive_accounts dst ON dst.id = n.dst
+       LEFT JOIN pk k ON k.id = n.post_id
+       WHERE n.type_id IN (32, 33, 34)'
   END;
 END
 $$;

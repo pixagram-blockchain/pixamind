@@ -12,6 +12,7 @@ and the API server; there is no extra service.
 | Option | Environment | Default | Effect |
 |---|---|---|---|
 | `--pixamind-promotions` | `PIXAMIND_PROMOTIONS` | true | promoted feed |
+| `--pixamind-nfts` | `PIXAMIND_NFTS` | true | native NFTs: the `pixamind_nft` API, `nft_minted` on posts, NFT notifications ([NFT.md](NFT.md)) |
 | `--pixamind-events` | `PIXAMIND_EVENTS` | false | event outbox |
 | `--pixamind-events-retention-days` | `PIXAMIND_EVENTS_RETENTION_DAYS` | 30 | 0 = keep all |
 | `--pixamind-telemetry` | `PIXAMIND_TELEMETRY` | true | per-batch telemetry |
@@ -134,6 +135,15 @@ pixamind events backfill --database-url postgresql://hivemind@haf/haf_block_log 
 ```
 
 (it rebuilds events and promotions for A..B from HAF and marks the failures resolved).
+A failure under `nfts` or `nft_notifications` is repaired in SQL, as the `hivemind` role
+(both functions replace what the range held, so running them twice changes nothing):
+
+```sql
+SELECT pixamind.process_nfts(A, B);                -- the NFT tables of blocks A..B, from HAF
+SELECT pixamind.process_nft_notifications(A, B);   -- their notifications, from the NFT tables
+SELECT pixamind.resolve_failures('nfts', A, B), pixamind.resolve_failures('nft_notifications', A, B);
+```
+
 If the Pixamind schema itself could not be installed (e.g. no `setup` run after
 upgrading), all Pixamind features are off for that run and the log says so at startup.
 

@@ -173,7 +173,9 @@ methods, `SET jit = off`, the shared feeds cache lookup), `bridge_api_get_ranked
 `create_bridge_post_object.sql`, `create_condenser_post_object.sql`,
 `create_database_post_object.sql` (the `nft_minted` field of every post, [NFT.md](NFT.md); the
 bridge and condenser builders also add `promoted`, [PROMOTED_POSTS.md](PROMOTED_POSTS.md); all three
-name the PXS share `percent_pxs` on Pixa, [API.md](API.md#field-names-on-pixa)).
+name the PXS share `percent_pxs` on Pixa, [API.md](API.md#field-names-on-pixa)), and
+`postgrest/utilities/notifications.sql` with `hive/indexer/notify_type.py` (the names and messages
+of the three NFT notification types, [NFT.md](NFT.md#notifications)).
 
 ## 5. Guarantees of the Pixamind additions
 
@@ -187,6 +189,11 @@ name the PXS share `percent_pxs` on Pixa, [API.md](API.md#field-names-on-pixa)).
 * **Deterministic.** Pixamind rows are derived from chain data only (no surrogate ids in
   event payloads); event ids are HAF operation ids. Massive and live indexing produce
   identical fingerprints (`tests/pixamind/test_massive_sync.py`).
+* **One inherited table is written to.** NFT notifications go into hivemind's
+  `hive_notification_cache`, under type ids of their own (32 to 34), so that the inherited
+  notification methods serve them: paging, scores, the unread count and the 90-day pruning
+  apply as they are. The step deletes and rewrites only rows of those types
+  ([NFT.md](NFT.md#notifications)).
 * **No stale answers from the cache.** The shared feeds cache ([FEED-CACHE.md](FEED-CACHE.md))
   serves a row only while the context is still at the block it was computed for, with
   the bytes the API produced then (only the reputation tracker's data, synced by its own

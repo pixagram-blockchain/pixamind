@@ -77,6 +77,11 @@ Docker: `docker build -t pixarex/pixamind:local .`; entrypoint commands `setup`,
   `pixamind.projection_failures`). Never let them raise into the block processor.
 * Never put surrogate ids (post_id, account id) in event payloads: events must be
   identical on every node.
+* Pixamind writes to its own schema, with one exception: NFT notifications
+  (`56_nft_notifications.sql`) are rows of `hivemind_app.hive_notification_cache` with type
+  ids 32 to 34, so that the inherited notification methods serve them. Pixamind's type ids
+  start at 32 (below is hivemind's). A new type also needs its name and message in
+  `postgrest/utilities/notifications.sql` and a fingerprint in `70_fingerprints.sql`.
 * The shared feeds cache (`docs/pixamind/FEED-CACHE.md`) answers the requests in
   `pixamind.feed_cache_targets` from what the indexer computed for the current block.
   API methods must therefore depend only on indexed data and the head block

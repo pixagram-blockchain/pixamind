@@ -98,6 +98,8 @@ BEGIN
       'promotion_memos', CASE WHEN pixamind.get_setting('promotions', 'true')::BOOLEAN
                               THEN pixamind.promotion_memo_forms() ELSE '[]'::JSONB END,
       'nfts', pixamind.get_setting('nfts', 'true')::BOOLEAN,
+      -- NFT sales, royalties and gifts are notifications on this node (56_nft_notifications.sql)
+      'nft_notifications', pixamind.get_setting('nfts', 'true')::BOOLEAN,
       'telemetry', pixamind.get_setting('telemetry', 'true')::BOOLEAN,
       'feed_cache', pixamind.get_setting('feed_cache', 'false')::BOOLEAN,
       'post_history', pixamind.get_setting('post_history', 'false')::BOOLEAN,

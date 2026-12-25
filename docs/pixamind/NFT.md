@@ -188,6 +188,58 @@ Two entries of `get_history`: the mint, then the resale of copy 1:
 mint and returns it from `database_api.find_nfts`: comparing the two proves the text is the
 one the chain recorded.
 
+## Notifications
+
+`bridge.account_notifications`, `bridge.post_notifications` and `bridge.unread_notifications` carry
+three notification types for NFTs, next to hivemind's own (`vote`, `reply`, `follow`, …). An account
+is told about an NFT operation that concerns it and that it did not sign:
+
+| Type | For | From | Message (`msg`) |
+|---|---|---|---|
+| `nft_sold` | the seller | the buyer | `@bob bought your copy 4 for 10.000 PXS` |
+| `nft_royalty` | the creator | the buyer | `@eve paid you a royalty of 2.000 PXS on copy 4` |
+| `nft_transfer` | the receiver | the giver | `@carol gave you copy 4 of an NFT` |
+
+`nft_royalty` is written when a royalty is paid: the seller is not the creator and the royalty is
+not zero, the case in which the chain produces an `nft_royalty_operation`. A mint, an offer, its
+withdrawal and a burn notify nobody. `url` is the minted post, `@author/permlink`, and the
+notification is also listed in `bridge.post_notifications` of that post. `date` is the time of the
+block, the `timestamp` of the same event in `get_history`.
+
+hivemind keeps one notification for a sender, a receiver, a type, a post and a block. The copies of
+one NFT that an account buys from, or gives to, the same account in one block therefore make one
+notification, which counts them: `@bob bought 3 of your copies for 30.000 PXS`, `@eve paid you a
+royalty of 4.000 PXS on 2 copies`, `@bob gave you 2 copies of an NFT`.
+
+They follow the rules of the other notifications: kept 90 days, not written when the receiver
+mutes the sender (directly or through a mute list it follows), counted by `unread_notifications`,
+filtered by `min_score`. Their score is 50 whoever the sender is: it does not come from the
+reputation tracker, which every node syncs on its own. The copies, prices and royalties of each
+sale are in the history of the NFT: `get_history` of `@author/permlink/0`, the post that `url`
+names.
+
+`pixamind.process_nft_notifications(first, last)` (runtime `56_nft_notifications.sql`) writes them
+from `pixamind.nft_events` right after `process_nfts`, in `pixamind.after_batch`: it deletes the NFT
+notifications of its block range and writes them again, so a replay changes nothing. The rows go to
+hivemind's own table, `hivemind_app.hive_notification_cache`, with the type ids 32, 33 and 34
+(hivemind's types end at 17, Pixamind's start at 32); the notification methods needed nothing but
+the names and the messages of the three types (`postgrest/utilities/notifications.sql`).
+
+The first time the indexer starts with this version it writes the notifications of the sales and
+gifts already indexed (those of the last 90 days) and logs how many. To write them again by hand:
+`SELECT pixamind.backfill_nft_notifications();`.
+
+`features.nft_notifications` of `pixamind_api.get_info` is true on a node that writes them (it
+follows `--pixamind-nfts`); Pixamind 1.0.0 has no such field and writes none.
+
+Before going back to 1.0.0, delete them. Its notification methods refuse a type they do not know:
+`bridge.account_notifications` answers with an error for an account that has one.
+
+```sql
+DELETE FROM hivemind_app.hive_notification_cache WHERE type_id IN (32, 33, 34);
+SELECT pixamind.set_setting('nft_notifications_backfilled', 'false');  -- the next upgrade writes them again
+```
+
 ## Events
 
 With the event outbox on, `pixamind_api.get_events` also returns these types. Every
@@ -205,6 +257,9 @@ payload starts with `nft_id`.
 ## Operations
 
 The chain rejects edits and deletion of a minted post, so the post tables never change
-under an NFT. Fingerprints (`pixamind integrity`) cover `nft_events`, `nfts` and
-`nft_editions`. A failed batch is recorded in `pixamind.projection_failures` under
-`nfts` and never stops the indexer; reprocessing the range resolves it.
+under an NFT. Fingerprints (`pixamind integrity`) cover `nft_events`, `nfts`, `nft_editions`
+and `nft_notifications`; `notifications` holds hivemind's own types only, so it still compares
+with an original Hivemind database. A failed batch is recorded in `pixamind.projection_failures`
+under `nfts`, or under `nft_notifications` when only the notifications failed, and never stops
+the indexer; reprocessing the range resolves it
+([OPERATIONS.md](OPERATIONS.md#when-a-pixamind-step-fails)).
