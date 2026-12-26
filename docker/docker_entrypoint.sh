@@ -30,7 +30,7 @@ REPTRACKER_SCHEMA=reptracker_app
 SWAGGER_URL="{hivemind-host}"
 STATEMENT_TIMEOUT=""
 reptracker_dir="$SCRIPT_DIR/app/reputation_tracker"
-hafah_dir="$SCRIPT_DIR/app/hafah"
+pafah_dir="$SCRIPT_DIR/app/pafah"
 haf_dir="$SCRIPT_DIR/haf"
 
 while [ $# -gt 0 ]; do
@@ -152,8 +152,8 @@ setup() {
     psql "${POSTGRES_ADMIN_URL}" -v ON_ERROR_STOP=on -c 'GRANT hafah_owner TO haf_admin;'
     psql "${POSTGRES_ADMIN_URL}" -v ON_ERROR_STOP=on -c 'GRANT hafah_user TO haf_admin;'
 
-    # Install hafah application
-    pushd "$hafah_dir"
+    # Install PAFAH (Pixagram's HAfAH; its roles and schemas keep the name hafah)
+    pushd "$pafah_dir"
     ./scripts/install_app.sh --postgres-url="${POSTGRES_ADMIN_URL}"
     popd
   fi
@@ -184,7 +184,7 @@ uninstall_app() {
 
   if [ "${WITH_APPS}" -eq 1 ]; then
     "${SCRIPT_DIR}/app/reputation_tracker/scripts/uninstall_app.sh" --schema=${REPTRACKER_SCHEMA} --postgres-url="${POSTGRES_ADMIN_URL}"
-    "${SCRIPT_DIR}/app/hafah/scripts/uninstall_app.sh" --postgres-url="${POSTGRES_ADMIN_URL}"
+    "${SCRIPT_DIR}/app/pafah/scripts/uninstall_app.sh" --postgres-url="${POSTGRES_ADMIN_URL}"
   fi
 }
 

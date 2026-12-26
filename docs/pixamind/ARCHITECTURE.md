@@ -8,7 +8,7 @@ modernization proposal assumed, and where Pixamind's additions sit.
 ## 1. The system as built
 
 ```
- hived (Pixa) ──► HAF (PostgreSQL: hafd.* tables, per-app views)
+ hived (Pixa) ──► PAF (PostgreSQL: hafd.* tables, per-app views)
                      │
                      │  hive.app_next_iteration()  ── block ranges for the hivemind_app context
                      ▼
@@ -43,7 +43,7 @@ modernization proposal assumed, and where Pixamind's additions sit.
   post-body diffs (`diff_match_patch`); everything else is SQL.
 * **Crash safety.** A massive batch is recorded in `hivemind_app._batch_queue` before it
   runs and replayed after a crash; replays are idempotent. A live block commits its work,
-  `last_completed_block` and the HAF context advance in one transaction (upstream #336).
+  `last_completed_block` and the PAF context advance in one transaction (upstream #336).
 * **Projections are already incremental.** Votes recompute the rshares and the
   `sc_trend`/`sc_hot` scores of the posts they touch; feeds (`hive_feed_cache`) and
   notifications (`hive_notification_cache`, 90-day window) are maintained per batch;
@@ -63,7 +63,7 @@ modernization proposal assumed, and where Pixamind's additions sit.
 | Communities are `portal-NNNNNN` accounts (Hive: `hive-NNNNNN`) | community.sql, check_community.sql, community.py | |
 | Asset symbols PIXA / PXS (NAIs are Hive's) | `{{HIVE_SYMBOL}}`/`{{HBD_SYMBOL}}` SQL templates | now defaults, see `PIXAMIND_CHAIN` |
 | Curators get 40% of post rewards | `hive_curation_rewards_percent()` | now `{{CURATION_REWARDS_PERCENT}}` |
-| A forking HAF context, with every table registered with HAF's fork manager (HFM) | `haf_functions.py`, `schema.py` | **reverted**: non-forking again, as upstream (§3.2) |
+| A forking PAF context, with every table registered with PAF's fork manager (HFM) | `haf_functions.py`, `schema.py` | **reverted**: non-forking again, as upstream (§3.2) |
 | Massive-sync speedups (drop indexes/FKs, UNLOGGED tables) skipped for registered tables | `db_state.py` | kept for databases set up by the forking build |
 | A sync from scratch always takes the full finalization path (the chain is shorter than the 2M-block threshold) | `db_state.py` | |
 
@@ -111,8 +111,8 @@ a resync (the Pixa chain is small: about 1.2M blocks in October 2026). See
 
 ### 3.2 Forking mode: turned off
 
-Pixa's fork switched the HAF context to *forking* (`_is_forking => TRUE`) and registered
-every table with HAF's fork manager, so that the API showed a block as soon as it was
+Pixa's fork switched the PAF context to *forking* (`_is_forking => TRUE`) and registered
+every table with PAF's fork manager, so that the API showed a block as soon as it was
 produced. Pixamind is back to upstream's non-forking context: only irreversible blocks
 are indexed.
 
@@ -125,7 +125,7 @@ are indexed.
   behind also drops indexes and, on an initial sync, uses UNLOGGED tables (upstream
   measured ~355 vs ~137 blocks/s). The registration workarounds are gone
   (`haf_functions.py` is upstream's again, and `schema.py` no longer registers tables).
-* **Existing databases:** `setup` switches the context to non-forking. HAF rewinds it to
+* **Existing databases:** `setup` switches the context to non-forking. PAF rewinds it to
   the last irreversible block and the indexer re-indexes from there (Pixamind's
   projections rewrite those blocks). The old registrations stay, so `db_state.py` still
   skips the index and FK juggling for such a database; a resync, recommended anyway
@@ -158,7 +158,7 @@ pixamind/    everything Pixamind adds
   sql/migrations/      NNNN_*.sql: tables, applied once, recorded in pixamind.schema_migrations
   sql/runtime/         functions and API methods, reinstalled on every start
 crates/pixamind-api/  the API server in Rust (in place of PostgREST and the nginx rewriter)
-tests/pixamind/       unit tests, SQL harness (real SQL over a HAF stub), end-to-end sync tests,
+tests/pixamind/       unit tests, SQL harness (real SQL over a PAF stub), end-to-end sync tests,
                       the API server against the SQL and against PostgREST
 docs/pixamind/        this documentation
 ```
@@ -177,6 +177,11 @@ name the PXS share `percent_pxs` on Pixa, [API.md](API.md#field-names-on-pixa)),
 `postgrest/utilities/notifications.sql` with `hive/indexer/notify_type.py` (the names and messages
 of the three NFT notification types, [NFT.md](NFT.md#notifications)).
 
+Outside `hive/`, the build names one folder differently from upstream: Pixamind carries PAFAH,
+Pixagram's HAfAH, as the submodule `pafah` where Hivemind has `hafah`. `.gitmodules`, `Dockerfile`,
+`docker/docker_entrypoint.sh`, `scripts/ci/build.sh` and `scripts/ci/init-submodules.sh` say so
+([MIGRATION.md](MIGRATION.md#paf-and-pafah)).
+
 ## 5. Guarantees of the Pixamind additions
 
 * **Never stop the social indexer.** Each Pixamind step runs in its own subtransaction;
@@ -187,7 +192,7 @@ of the three NFT notification types, [NFT.md](NFT.md#notifications)).
   transaction as the block; in massive sync they commit right after the batch and are
   replayed with it after a crash.
 * **Deterministic.** Pixamind rows are derived from chain data only (no surrogate ids in
-  event payloads); event ids are HAF operation ids. Massive and live indexing produce
+  event payloads); event ids are PAF operation ids. Massive and live indexing produce
   identical fingerprints (`tests/pixamind/test_massive_sync.py`).
 * **One inherited table is written to.** NFT notifications go into hivemind's
   `hive_notification_cache`, under type ids of their own (32 to 34), so that the inherited

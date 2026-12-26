@@ -22,7 +22,7 @@ need, ask the API (e.g. `bridge.get_post`) for the current state.
 
 | Field | |
 |---|---|
-| `id` | `"<op_id>-<seq>"`: the HAF operation id (block number and position in the block) and the index of the event within that operation. A string because it exceeds 2⁵³. Identical on every node, after every resync. |
+| `id` | `"<op_id>-<seq>"`: the PAF operation id (block number and position in the block) and the index of the event within that operation. A string because it exceeds 2⁵³. Identical on every node, after every resync. |
 | `block_num`, `timestamp` | the block and its timestamp (UTC) |
 | `account` | who acted (voter, author, follower, sender, …) |
 | `target` | who is affected (post author, followed account, …), or null |
@@ -61,7 +61,7 @@ usually absent.
 * **Order.** Ids follow chain order. Page with `next_cursor`; you never skip an event.
 * **Exactly the chain.** Every batch deletes and rewrites its own block range. A replayed
   batch (crash recovery) produces the same rows; re-indexing gives the same ids.
-* **Final.** Pixamind indexes irreversible blocks only (non-forking HAF context), so an
+* **Final.** Pixamind indexes irreversible blocks only (non-forking PAF context), so an
   event you read can never be undone. On a node whose context is still forking (a
   database from the earlier build, until `setup` runs again) `get_events` returns blocks
   up to `min(processed, last irreversible)` by default; `irreversible_only: false` adds

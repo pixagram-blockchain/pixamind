@@ -30,19 +30,19 @@ release the Pixamind image uses.
 `tests/pixamind/harness.py` builds a database on a plain PostgreSQL server with the
 **production** SQL: hivemind's tables (`create_tables.sql`), the whole runtime code that
 `build_schema` installs, and the Pixamind schema, installed through the same Python
-entry points, logged in as the `hivemind` role. Only HAF and reputation_tracker are
+entry points, logged in as the `hivemind` role. Only PAF and reputation_tracker are
 replaced, by `tests/pixamind/sql/haf_stub.sql` (context state, blocks, operations,
 the handful of `hive.*` functions the SQL calls).
 
 `tests/pixamind/livesync.py` then drives the real block processor —
 `Blocks.process_live_block_sql` and `Blocks.process_multi_sql` — over synthetic blocks
-(`tests/pixamind/chain.py` writes operations in HAF's JSON shape;
+(`tests/pixamind/chain.py` writes operations in PAF's JSON shape;
 `tests/pixamind/scenario.py` is a small Pixa history: accounts, an artwork post,
 votes, follows, a mute, a reblog, promotions, an edit, a delete, a payout). The tests
 read the result back through `hivemind_endpoints.home`, i.e. the JSON-RPC API.
 
 That makes Pixamind changes testable without a Pixa node, in seconds. It does not replace
-a sync against real HAF data before a release.
+a sync against real PAF data before a release.
 
 ## Determinism
 

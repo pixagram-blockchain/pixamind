@@ -7,9 +7,9 @@
 Pixamind interprets the social operations of the Pixa chain — posts and artworks,
 votes, follows, reblogs, communities (`portal-…`), payouts, promotions — and serves
 them to Pixagram and other applications through a JSON-RPC API. It is a fork of
-[Hivemind](https://github.com/openhive-network/hivemind) 1.28.8, built on the Hive
-Application Framework (HAF), and stays compatible with Hivemind's API: existing clients
-work unchanged.
+[Hivemind](https://github.com/openhive-network/hivemind) 1.28.8 and runs on
+[PAF](https://github.com/pixagram-blockchain/paf), Pixagram's Hive Application Framework (HAF). It
+stays compatible with Hivemind's API: existing clients work unchanged.
 
 The chain is the source of truth. Everything Pixamind stores is derived from blocks and
 can be rebuilt from them.
@@ -26,19 +26,19 @@ can be rebuilt from them.
 | **Native NFTs** | The chain's NFT operations, indexed for a marketplace: each NFT with its terms, copies, offers and sales (`pixamind_nft`), `nft_minted` on every post, an account's NFT history, and notifications of sales, royalties and gifts. [→](docs/pixamind/NFT.md) |
 | **No JIT in API calls** | Every API function runs with `jit = off`, whatever the database settings: no LLVM compilation on feed queries. [→](docs/pixamind/OPERATIONS.md#jit) |
 | **Engine health** | Lag, throughput, block-to-API latency, per-phase timings: `pixamind_api.get_metrics` and Prometheus. [→](docs/pixamind/OPERATIONS.md) |
-| **Integrity and differential testing** | Projection fingerprints to prove two databases agree; API diff and benchmark tools; a SQL test harness that runs the real indexer without a HAF node. [→](docs/pixamind/TESTING.md) |
+| **Integrity and differential testing** | Projection fingerprints to prove two databases agree; API diff and benchmark tools; a SQL test harness that runs the real indexer without a PAF node. [→](docs/pixamind/TESTING.md) |
 | **Pixa fixes** | Vote rshares of the chain's first month no longer ×10⁶, `PXS` instead of `HBD` in amounts, communities from block 1. [→](docs/pixamind/ARCHITECTURE.md#3-findings-specific-to-pixa) |
 
 ## How it works
 
 ```
-hived (Pixa) ─► HAF (PostgreSQL) ─► pixamind sync ─► hivemind_app.* + pixamind.*
+hived (Pixa) ─► PAF (PostgreSQL) ─► pixamind sync ─► hivemind_app.* + pixamind.*
                                                           │
                      clients ─► nginx ─► PostgREST ─► hivemind_endpoints.home (JSON-RPC)
                      clients ─► pixamind-api (Rust) ─┘   (in place of nginx + PostgREST)
 ```
 
-* **Indexer** (`pixamind sync`): pulls block ranges from HAF and processes them with
+* **Indexer** (`pixamind sync`): pulls block ranges from PAF and processes them with
   set-based SQL — large batches while catching up, one block at a time at the head. After
   each batch, Pixamind's own phase indexes promotions, writes the event outbox and
   records telemetry; it can never stop the core indexer. After each live block it
@@ -52,28 +52,37 @@ Details: [docs/pixamind/ARCHITECTURE.md](docs/pixamind/ARCHITECTURE.md).
 
 ## Running it
 
-Pixamind needs a HAF database of the Pixa chain with
-[reputation_tracker](https://github.com/openhive-network/reputation_tracker) installed,
-like Hivemind. The order is HAF → reputation_tracker → Pixamind.
+Pixamind runs inside the database of [PAF](https://github.com/pixagram-blockchain/paf), Pixagram's
+HAF: the Pixa node with the SQL serializer and PostgreSQL. Its image is `pixarex/paf`; the current
+one, with the node of hardfork 31, was published under the earlier name, as `pixarex/haf:1.31.1`.
+Two applications go in beside Pixamind, both carried here as submodules:
+[reputation_tracker](https://github.com/openhive-network/reputation_tracker), which the indexer
+reads, and [PAFAH](https://github.com/pixagram-blockchain/pafah), Pixagram's HAfAH. The order is
+PAF → reputation_tracker → PAFAH → Pixamind; `setup --with-apps` installs the last three, and
+[pixa-node-api](https://github.com/pixagram-blockchain/pixa-node-api) runs the whole stack that way.
+
+The names inside the database are the ones they have on Hive: the database `haf_block_log`, the
+role `haf_admin`, the schemas `hive`, `hafd`, `hivemind_app` and `hafah_backend`. In the commands
+below, `paf` is the name of the Docker network and of PAF's container.
 
 ```bash
-# install (once per upgrade; needs the HAF admin role)
-docker run --rm --network=haf pixarex/pixamind:<tag> setup \
-  --database-admin-url=postgresql://haf_admin@haf:5432/haf_block_log
+# install (once per upgrade; needs PAF's admin role, haf_admin)
+docker run --rm --network=paf pixarex/pixamind:<tag> setup \
+  --database-admin-url=postgresql://haf_admin@paf:5432/haf_block_log
 
 # indexer
-docker run -d --network=haf --name=pixamind pixarex/pixamind:<tag> sync \
-  --database-url=postgresql://hivemind@haf:5432/haf_block_log --prometheus-port 11011
+docker run -d --network=paf --name=pixamind pixarex/pixamind:<tag> sync \
+  --database-url=postgresql://hivemind@paf:5432/haf_block_log --prometheus-port 11011
 
 # API (PostgREST) and the JSON-RPC rewriter
-docker run -d --network=haf --name=pixamind-server pixarex/pixamind:<tag> server \
-  --database-url=postgresql://hivemind@haf:5432/haf_block_log
-docker run -d --network=haf -p 8080:80 --name=pixamind-rewriter <rewriter image>
+docker run -d --network=paf --name=pixamind-server pixarex/pixamind:<tag> server \
+  --database-url=postgresql://hivemind@paf:5432/haf_block_log
+docker run -d --network=paf -p 8080:80 --name=pixamind-rewriter <rewriter image>
 
 # or, in place of the two containers above, the Rust API server
 docker build -f Dockerfile.api -t pixarex/pixamind-api:local .
-docker run -d --network=haf -p 8080:8080 --name=pixamind-api pixarex/pixamind-api:local \
-  --database-url=postgresql://hivemind@haf:5432/haf_block_log
+docker run -d --network=paf -p 8080:8080 --name=pixamind-api pixarex/pixamind-api:local \
+  --database-url=postgresql://hivemind@paf:5432/haf_block_log
 
 curl -s localhost:8080 -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"pixamind_api.get_info"}'
@@ -93,7 +102,7 @@ first: names, defaults, and why a resync is recommended.
 
 | Option | Environment | Default | |
 |---|---|---|---|
-| `--database-url` | `DATABASE_URL` | | HAF database |
+| `--database-url` | `DATABASE_URL` | | PAF's database |
 | `--pixamind-promotions` | `PIXAMIND_PROMOTIONS` | `true` | promoted feed |
 | `--pixamind-nfts` | `PIXAMIND_NFTS` | `true` | native NFTs and their notifications |
 | `--pixamind-events` | `PIXAMIND_EVENTS` | `false` | event outbox |
@@ -140,7 +149,7 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
 The SQL tests need only a PostgreSQL server: they install the production SQL over a
-small HAF stand-in and drive the real block processor over synthetic Pixa blocks.
+small stand-in for PAF and drive the real block processor over synthetic Pixa blocks.
 
 Code layout: `hive/` is the inherited engine, kept close to upstream so Hivemind
 releases can still be merged; `pixamind/` holds everything Pixamind adds, with its SQL in

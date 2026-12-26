@@ -125,7 +125,7 @@ only ranks them.
 ## Implementation
 
 * `pixamind/sql/runtime/50_promotions.sql` — `process_promotions(first, last)` reads
-  transfers to `null` from HAF (`operations_view`, using HAF's op-type index), writes
+  transfers to `null` from PAF (`operations_view`, using PAF's op-type index), writes
   `pixamind.post_promotions`, recomputes `pixamind.promoted_posts` for the touched posts;
   `promotion_memo_post(memo)` reads a memo; `get_promoted_ranked_posts(...)` builds the
   feed with hivemind's post objects.

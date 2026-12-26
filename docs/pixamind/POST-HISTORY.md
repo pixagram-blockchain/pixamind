@@ -33,7 +33,7 @@ leaves out the bodies, for a list of versions):
   creation; `[]` for an edit that changed nothing; `null` when the previous version is
   not known, see below).
 * `timestamp` follows hivemind's convention for post times, so the first and last
-  versions match the post's `created` and `updated`. `op_id` is the HAF operation id
+  versions match the post's `created` and `updated`. `op_id` is the PAF operation id
   (a string: it exceeds 2^53), from which the block and the transaction can be found.
 * `complete` is false when the history does not start with the creation: on a node that
   indexed the post before recording history, until the backfill has run.
@@ -77,7 +77,7 @@ goes on; `pixamind history backfill --from-block N` repairs it.
 pixamind history backfill --database-url postgresql://hivemind@localhost:5432/haf_block_log
 ```
 
-Rebuilds the versions of every live post and comment from the comment operations in HAF,
+Rebuilds the versions of every live post and comment from the comment operations in PAF,
 each post from its creation, merging edits exactly like hivemind (same library, same
 rules), up to the block the indexer has processed. Versions already recorded are kept,
 so it is idempotent and safe while the indexer runs. It ends by comparing the latest

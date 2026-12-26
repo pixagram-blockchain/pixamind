@@ -25,7 +25,7 @@ on:
       - hive/**
       - pixamind/**
       - reputation_tracker
-      - hafah
+      - pafah
       - setup.py
       - setup.cfg
       - pyproject.toml
@@ -135,7 +135,7 @@ jobs:
             pixamind sync --help > /dev/null
             postgrest --version
             test -f /home/hivemind/app/reputation_tracker/scripts/install_app.sh
-            test -d /home/hivemind/app/hafah
+            test -f /home/hivemind/app/pafah/scripts/install_app.sh
             test -x /home/hivemind/docker_entrypoint.sh
           '
 
