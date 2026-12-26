@@ -24,6 +24,11 @@ class NotifyType(IntEnum):
     mention = 16
     vote = 17
 
+    # Pixamind: native NFTs (pixamind/sql/runtime/56_nft_notifications.sql)
+    nft_sold = 32
+    nft_royalty = 33
+    nft_transfer = 34
+
     # inactive
     # vote_comment = 16
 

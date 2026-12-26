@@ -9,7 +9,7 @@
 -- _options (all optional):
 --   {"promotions": true, "nfts": true, "events": false, "events_min_block": 0,
 --    "events_keep_blocks": 864000, "telemetry": true}
--- Returns a summary, e.g. {"promotions": 1, "nfts": 3, "events": 42, "failures": 0}.
+-- Returns a summary, e.g. {"promotions": 1, "nfts": 3, "nft_notifications": 2, "events": 42, "failures": 0}.
 
 CREATE OR REPLACE FUNCTION pixamind.after_batch(
     _mode TEXT, _first INT, _last INT, _seconds REAL, _phases JSONB, _options JSONB DEFAULT '{}'
@@ -45,6 +45,16 @@ BEGIN
       PERFORM pixamind.resolve_failures('nfts', _first, _last);
     EXCEPTION WHEN OTHERS THEN
       PERFORM pixamind.record_failure('nfts', _first, _last, SQLSTATE, SQLERRM);
+      _failures := _failures + 1;
+    END;
+
+    -- what the NFT events of the range tell other accounts (56_nft_notifications.sql)
+    BEGIN
+      _n := pixamind.process_nft_notifications(_first, _last);
+      _summary := _summary || jsonb_build_object('nft_notifications', _n);
+      PERFORM pixamind.resolve_failures('nft_notifications', _first, _last);
+    EXCEPTION WHEN OTHERS THEN
+      PERFORM pixamind.record_failure('nft_notifications', _first, _last, SQLSTATE, SQLERRM);
       _failures := _failures + 1;
     END;
   END IF;

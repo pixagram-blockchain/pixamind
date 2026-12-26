@@ -39,6 +39,7 @@ REST endpoints (PostgREST, OpenAPI described in `hive/db/sql_scripts/endpoints`)
 | Every post object of the `bridge`, `condenser_api` and `tags_api` methods has `promoted` (`"0.000 PXS"` when nothing was burned for it), as on Steem | promoted posts ([PROMOTED_POSTS.md](PROMOTED_POSTS.md)) |
 | `bridge.get_ranked_posts` with `sort: "promoted"` takes `tag: "my"` (the observer's communities) | same scopes as the other sorts |
 | On Pixa, every post object names the share of the payout paid in PXS `percent_pxs` (Hivemind: `percent_hbd`) | the name Pixa's node uses ([below](#field-names-on-pixa)) |
+| `bridge.account_notifications`, `post_notifications` and `unread_notifications` carry three more types: `nft_sold`, `nft_royalty`, `nft_transfer` | NFT sales, royalties and gifts ([NFT.md](NFT.md#notifications)) |
 
 `pixamind apidiff` reports exactly these when a Pixamind node is compared with the old one.
 
@@ -78,7 +79,8 @@ No parameters.
  "context": {"processed_block": 1234566, "irreversible_block": 1234566, "estimated_head_block": 1234567,
              "stage": "live", "forking": false, "processed_block_age_seconds": 2.1},
  "features": {"events": true, "events_keep_blocks": 864000, "promotions": true,
-              "promotion_memos": ["/category/@author/permlink", "@author/permlink"], "nfts": true, "telemetry": true,
+              "promotion_memos": ["/category/@author/permlink", "@author/permlink"], "nfts": true,
+              "nft_notifications": true, "telemetry": true,
               "feed_cache": true, "post_history": true, "post_history_backfilled": true},
  "feed_cache": {"enabled": true, "targets": 6, "fresh": 6, "failing": 0, "block": 1234566, "size_bytes": 196608},
  "event_types": ["vote", "post_created", "…"],
@@ -94,6 +96,8 @@ the same error); on a standby it only reports `"standby": true`.
 `features.promotion_memos`: the promotion memos this node counts, the one to write first
 ([PROMOTED_POSTS.md](PROMOTED_POSTS.md#the-memo)); empty when it does not index
 promotions, and missing up to 1.0.0, which counts only `@author/permlink`.
+`features.nft_notifications`: NFT sales, royalties and gifts are notifications on this node
+([NFT.md](NFT.md#notifications)); it follows `nfts`, and is missing up to 1.0.0, which writes none.
 
 ### `get_metrics` — indexer health (for the Systemic Control Tower)
 
@@ -222,3 +226,6 @@ promotion first, each with `"promoted": "2.000 PXS"`.
 Native NFTs (chain hardfork 31): `get_nfts`, `list_editions`, `list_created`, `list_owned`,
 `list_market`, `get_history`, `get_license`. An NFT is addressed as `@author/permlink/0` and its
 copy N (1 to 10,000) as `@author/permlink/N`. Parameters, answers and examples: [NFT.md](NFT.md).
+
+Sales, royalties and gifts also reach the accounts they concern as notifications of the `bridge`
+methods ([NFT.md](NFT.md#notifications)).

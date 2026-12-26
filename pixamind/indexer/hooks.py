@@ -2,10 +2,10 @@
 
 After hivemind has processed a massive-sync batch, or a live block, the sync
 loop calls ``PixamindHooks.after_massive_batch`` / ``after_live_block``. They
-run ``pixamind.after_batch`` (promotions, event outbox, telemetry) on the
-connection that processed the batch and feed Prometheus. Once a live block has
-committed, ``after_live_commit`` refreshes the shared feeds cache
-(docs/pixamind/FEED-CACHE.md).
+run ``pixamind.after_batch`` (promotions, NFTs and their notifications, event
+outbox, telemetry) on the connection that processed the batch and feed
+Prometheus. Once a live block has committed, ``after_live_commit`` refreshes
+the shared feeds cache (docs/pixamind/FEED-CACHE.md).
 
 Guarantees:
 * Live: runs inside the block's transaction, under a SAVEPOINT, so Pixamind's
@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 AFTER_BATCH_SIGNATURE = 'pixamind.after_batch(text,integer,integer,real,jsonb,jsonb)'
 POST_HISTORY_SIGNATURE = 'pixamind.write_post_versions(jsonb)'
 FEED_CACHE_SIGNATURE = 'pixamind.refresh_feed_cache(integer)'
+NFT_NOTIFICATIONS_SIGNATURE = 'pixamind.backfill_nft_notifications()'
 
 
 class PixamindHooks:
@@ -85,6 +86,8 @@ class PixamindHooks:
                 ('post_history', post_history),
             ):
                 db.query_no_return('SELECT pixamind.set_setting(:name, :value)', name=name, value=str(value).lower())
+            if s.nfts:
+                cls._backfill_nft_notifications(db)
             if s.events and s.events_keep_blocks > 0:
                 irreversible = db.query_one("SELECT hive.app_get_irreversible_block('hivemind_app')") or 0
                 cls.events_min_block = max(irreversible - s.events_keep_blocks, 0)
@@ -137,6 +140,42 @@ class PixamindHooks:
             log.exception('Could not empty the shared feeds cache: it is off for this run')
             return False
         return wanted
+
+    @staticmethod
+    def _backfill_nft_notifications(db) -> None:
+        """Once per database: the notifications of the NFT sales and gifts that a version
+        without NFT notifications indexed (those of the last 90 days; hivemind shows nothing
+        older). From then on every batch writes its own in pixamind.after_batch. Never raises."""
+        try:
+            if db.query_one("SELECT pixamind.get_setting('nft_notifications_backfilled', 'false')") == 'true':
+                return
+            if not db.query_one(f"SELECT to_regprocedure('{NFT_NOTIFICATIONS_SIGNATURE}') IS NOT NULL"):
+                return
+        except Exception:
+            log.warning(
+                'Pixamind: could not check the notifications of the NFT sales and gifts already indexed; '
+                'new blocks get theirs',
+                exc_info=True,
+            )
+            return
+        own_trx = not db.is_trx_active()
+        try:
+            db.query_no_return('START TRANSACTION' if own_trx else 'SAVEPOINT pixamind_nft_notifications')
+            written = db.query_one('SELECT pixamind.backfill_nft_notifications()')
+            db.query_no_return("SELECT pixamind.set_setting('nft_notifications_backfilled', 'true')")
+            db.query_no_return('COMMIT' if own_trx else 'RELEASE SAVEPOINT pixamind_nft_notifications')
+            if written:
+                log.info('Pixamind: %s notification(s) written for the NFT sales and gifts already indexed', written)
+        except Exception:
+            try:
+                db.query_no_return('ROLLBACK' if own_trx else 'ROLLBACK TO SAVEPOINT pixamind_nft_notifications')
+            except Exception:  # noqa: BLE001 - a dead connection surfaces in the sync loop
+                pass
+            log.warning(
+                'Pixamind: the NFT sales and gifts already indexed got no notification; the next start tries again '
+                '(new blocks are not affected)',
+                exc_info=True,
+            )
 
     @staticmethod
     def _warn_if_forking(db) -> None:
