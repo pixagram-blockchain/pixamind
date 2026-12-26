@@ -169,9 +169,9 @@ COPY --chown=hivemind:hivemind --chmod=755 docker/haf_scripts/common.sh /home/hi
 ADD --chmod=755 https://raw.githubusercontent.com/openhive-network/common-ci-configuration/${COMMON_CI_REF}/haf-app-tools/scripts/run_with_reconnect.sh /usr/local/bin/run_with_reconnect.sh
 COPY --from=builder --chown=hivemind:hivemind  /home/hivemind/app/mock_data/block_data /home/hivemind/app/mock_data/block_data
 COPY --from=builder --chown=hivemind:hivemind  /home/hivemind/app/mock_data/vops_data /home/hivemind/app/mock_data/vops_data
-# No --exclude needed: reputation_tracker and hafah no longer have nested HAF submodules
+# No --exclude needed: reputation_tracker and pafah (PAFAH, Pixagram's HAfAH) have no nested submodules
 COPY --from=builder --chown=hivemind:hivemind  /home/hivemind/app/reputation_tracker /home/hivemind/app/reputation_tracker
-COPY --from=builder --chown=hivemind:hivemind  /home/hivemind/app/hafah /home/hivemind/app/hafah
+COPY --from=builder --chown=hivemind:hivemind  /home/hivemind/app/pafah /home/hivemind/app/pafah
 
 # JSON rpc service
 EXPOSE ${HTTP_PORT}

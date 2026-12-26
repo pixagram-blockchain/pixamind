@@ -47,12 +47,12 @@ REST endpoints (PostgREST, OpenAPI described in `hive/db/sql_scripts/endpoints`)
 
 From hardfork 31 code on (pixacore 1.31.0), Pixa's node names the PXS and PIXA fields of its
 operations after Pixa: `percent_pxs`, `pxs_payout`, `pixa_payout`, `reward_pixa`, and so on.
-HAF writes an operation's JSON with the names of the node code it is built from, so the same
-block reads `percent_hbd` through an earlier HAF build and `percent_pxs` through a new one.
+PAF writes an operation's JSON with the names of the node code it is built from, so the same
+block reads `percent_hbd` through an earlier PAF build and `percent_pxs` through a new one.
 The indexer reads both names (`massive_sync.sql` for posts, the events projection for
 rewards), so a database synced across the upgrade needs nothing.
 
-What Pixamind answers does not depend on the HAF build:
+What Pixamind answers does not depend on the PAF build:
 
 | Where | Name |
 |---|---|
@@ -172,7 +172,7 @@ declared an AI tool (`json_metadata.ai`).
 
 `{"author": "bob", "permlink": "blog-1", "start": 1, "limit": 20, "bodies": true}` →
 every version of a post or comment, oldest first: the creation, then each edit, with
-block, timestamp, HAF operation id, the fields that changed, and the full title, body
+block, timestamp, PAF operation id, the fields that changed, and the full title, body
 and json_metadata (`bodies: false` leaves out the bodies). See
 [POST-HISTORY.md](POST-HISTORY.md).
 

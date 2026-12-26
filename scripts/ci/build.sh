@@ -23,14 +23,14 @@ else
 fi
 popd
 
-# generate version for hafah
-pushd "$SRCROOT/hafah"
-if [ -d "$SRCROOT/.git/modules/hafah" ]; then
-  ./scripts/generate_version_sql.bash "$SRCROOT/hafah" "$SRCROOT/.git/modules/hafah"
-elif [ -d "$SRCROOT/hafah/.git" ]; then
-  ./scripts/generate_version_sql.bash "$SRCROOT/hafah" "$SRCROOT/hafah/.git"
+# generate version for pafah (PAFAH, Pixagram's HAfAH)
+pushd "$SRCROOT/pafah"
+if [ -d "$SRCROOT/.git/modules/pafah" ]; then
+  ./scripts/generate_version_sql.bash "$SRCROOT/pafah" "$SRCROOT/.git/modules/pafah"
+elif [ -d "$SRCROOT/pafah/.git" ]; then
+  ./scripts/generate_version_sql.bash "$SRCROOT/pafah" "$SRCROOT/pafah/.git"
 else
-  echo "WARNING: Cannot find git dir for hafah, skipping version generation"
+  echo "WARNING: Cannot find git dir for pafah, skipping version generation"
 fi
 popd
 

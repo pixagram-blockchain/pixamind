@@ -158,7 +158,7 @@ With Docker Compose, one service replaces the PostgREST and rewriter containers:
    but not removed until you're confident; switching back is the reverse.
 4. Remove the PostgREST and rewriter containers.
 
-HAfAH and the reputation tracker have their own PostgREST and rewriter. The server can
+PAFAH and the reputation tracker have their own PostgREST and rewriter. The server can
 serve them too (`--schema`, `--role`, `--rewrite-rules`), one process per API, once their
-rules are checked: HAfAH's use an nginx variable (`$path_filters`) that the parser
+rules are checked: PAFAH's use an nginx variable (`$path_filters`) that the parser
 rejects, so it needs a small addition first.

@@ -50,7 +50,7 @@ to the previous block, so the API computes those feeds itself: nothing older tha
 current block is ever served.
 
 **What can differ.** Everything hivemind indexes is exactly what the API would compute.
-The one input from another HAF application, the authors' reputation (the reputation
+The one input from another PAF application, the authors' reputation (the reputation
 tracker runs its own sync), is the one it had when the block's feeds were computed — at
 most one block earlier than a computed answer would show.
 

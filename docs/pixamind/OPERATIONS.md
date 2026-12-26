@@ -3,7 +3,7 @@
 ## Running
 
 Pixamind runs like the Hivemind it replaces (see the README for Docker commands):
-HAF → reputation_tracker → `setup` → `sync`, then `server` (PostgREST) behind the nginx
+PAF → reputation_tracker → `setup` → `sync`, then `server` (PostgREST) behind the nginx
 rewriter, or `pixamind-api` in place of both. Everything Pixamind adds runs inside `sync`
 and the API server; there is no extra service.
 
@@ -134,12 +134,12 @@ The indexer does not stop. The range goes to `pixamind.projection_failures` and
 pixamind events backfill --database-url postgresql://hivemind@haf/haf_block_log --from-block A --to-block B
 ```
 
-(it rebuilds events and promotions for A..B from HAF and marks the failures resolved).
+(it rebuilds events and promotions for A..B from PAF and marks the failures resolved).
 A failure under `nfts` or `nft_notifications` is repaired in SQL, as the `hivemind` role
 (both functions replace what the range held, so running them twice changes nothing):
 
 ```sql
-SELECT pixamind.process_nfts(A, B);                -- the NFT tables of blocks A..B, from HAF
+SELECT pixamind.process_nfts(A, B);                -- the NFT tables of blocks A..B, from PAF
 SELECT pixamind.process_nft_notifications(A, B);   -- their notifications, from the NFT tables
 SELECT pixamind.resolve_failures('nfts', A, B), pixamind.resolve_failures('nft_notifications', A, B);
 ```

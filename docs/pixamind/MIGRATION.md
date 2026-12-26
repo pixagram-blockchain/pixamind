@@ -2,7 +2,7 @@
 
 Pixamind is a drop-in replacement for the Pixa Hivemind deployment: same database
 schemas, roles, Docker entrypoint commands and JSON-RPC API. What changes is the name on
-the outside, a few defaults, the HAF context mode (irreversible blocks only, as
+the outside, a few defaults, the PAF context mode (irreversible blocks only, as
 upstream), and the additions.
 
 ## What is renamed, what is not
@@ -20,11 +20,11 @@ upstream), and the additions.
 | Compose image variable | `HIVEMIND_IMAGE` | `PIXAMIND_IMAGE` |
 | Database schemas | `hivemind_app`, `hivemind_endpoints`, `hivemind_postgrest_utilities` | unchanged, plus `pixamind` |
 | Database roles, unix user, container paths | `hivemind`, `hivemind_user`, `/home/hivemind` | unchanged |
-| HAF context / registry name | `hivemind_app` | unchanged |
-| HAF context mode | forking: reversible blocks, tables registered with the fork manager | non-forking: irreversible blocks only, no registration (upstream's setup) |
+| PAF context / registry name | `hivemind_app` | unchanged |
+| PAF context mode | forking: reversible blocks, tables registered with the fork manager | non-forking: irreversible blocks only, no registration (upstream's setup) |
 
 Keeping the database names is deliberate (the proposal's §15: no destructive migration
-in the first release). Other HAF applications and operator scripts that know
+in the first release). Other PAF applications and operator scripts that know
 `hivemind_app` keep working, and upstream Hivemind releases still merge cleanly.
 
 ## New settings
@@ -43,10 +43,10 @@ in the first release). Other HAF applications and operator scripts that know
 ## Upgrading a node
 
 1. Build or pull `pixarex/pixamind` (see the README) and point the compose file at it.
-2. Stop `sync`, then run the `setup` command once with the HAF admin URL, as for any
+2. Stop `sync`, then run the `setup` command once with the PAF admin URL, as for any
    Hivemind upgrade. It creates the `pixamind` schema (creating a schema needs the admin
    role; the sync role usually cannot) and switches the `hivemind_app` context to
-   non-forking: HAF rewinds it to the last irreversible block and the indexer re-indexes
+   non-forking: PAF rewinds it to the last irreversible block and the indexer re-indexes
    the few blocks after it. Without this step the indexer still runs, forking and with
    Pixamind features off, and says so in the log.
 3. Start `sync` and `server` as before. Optionally set `PIXAMIND_EVENTS=true`.
@@ -81,10 +81,33 @@ pixamind apidiff --left https://old-node --right https://new-node --corpus pixa.
 Expected differences: amounts in `PXS` instead of `HBD`, rshares of first-month votes,
 and anything about promoted posts.
 
+## PAF and PAFAH
+
+On Pixagram, HAF is named PAF (repository [paf](https://github.com/pixagram-blockchain/paf)), and
+HAfAH is PAFAH, a repository of its own ([pafah](https://github.com/pixagram-blockchain/pafah)) that
+this one carries as the submodule `pafah` in place of `hafah`. Both are names on the outside, like
+Pixamind's own:
+
+| | Before | Now |
+|---|---|---|
+| Framework | HAF, `pixagram-blockchain/haf` | PAF, `pixagram-blockchain/paf` |
+| Its Docker image | `pixarex/haf` (1.31.1 and `mainnet` stay there) | `pixarex/paf`, from the next image on |
+| Account history application | HAfAH 1.28.8, `openhive-network/HAfAH` | PAFAH, `pixagram-blockchain/pafah`: the same SQL |
+| Submodule, and its folder in the image | `hafah`, `/home/hivemind/app/hafah` | `pafah`, `/home/hivemind/app/pafah` |
+| Database, roles and schemas | `haf_block_log`; `haf_admin`, `hafah_owner`, `hafah_user`; `hive`, `hafd`, `hafah_backend`, `hafah_endpoints` | unchanged |
+
+A node has nothing to do: its database is the same, and `setup --with-apps` installs the same
+applications. In a checkout of this repository the submodule moved:
+
+```bash
+git submodule sync && git submodule update --init pafah
+rm -rf hafah        # the folder the old submodule leaves behind
+```
+
 ## Later: renaming the database objects
 
-A future release can move `hivemind_app` to `pixamind_app` (and the role names). HAF has
+A future release can move `hivemind_app` to `pixamind_app` (and the role names). PAF has
 no in-place context rename, so it will be a fresh sync into the new context name,
 followed by switching PostgREST (`PGRST_DB_SCHEMAS`) and retiring the old schema — cheap
-on a chain this size. It only makes sense once no other HAF application depends on the
+on a chain this size. It only makes sense once no other PAF application depends on the
 `hivemind_app` name.

@@ -11,7 +11,7 @@ The November 2026 proposal's phases, re-planned against the code as it is
 | ✅ | API compatibility documented | API.md |
 | ✅ | Deterministic replay tests | fingerprints, massive-vs-live and replay tests, `pixamind integrity` |
 | ✅ | Benchmark tooling | `pixamind bench`, `pixamind sync-report`, telemetry, Prometheus |
-| ✅ | Test bed without a HAF node | SQL harness + real block processor (TESTING.md) |
+| ✅ | Test bed without a PAF node | SQL harness + real block processor (TESTING.md) |
 | ○ | **Baselines on the Pixa node** | full resync with `--test-max-block` → `sync-report`; a week of `get_metrics`; `bench` on a sampled corpus. Every later target is relative to this. |
 | ✅ | **Forking vs. irreversible decision** | irreversible only: with all witnesses running, one-block irreversibility keeps the API within a block of the head (ARCHITECTURE.md §3.2) |
 
@@ -28,7 +28,7 @@ checkpoints) already exists upstream. What is left is driven by the Phase 1 numb
 | ○ | Profile the phases that dominate `sync-report` (posts and votes are the usual suspects) |
 | ○ | Move post-body diff merging (the last Python hot path) into SQL or a native extension, if it shows up |
 | ○ | Re-enable the HF17 cashout shortcut for Pixa (`_last_safe_cashout_block`) after verifying Pixa's 7-day cashout from genesis |
-| ○ | Adaptive batch size (HAF stage `blocks_limit_in_group`) once batch timings are known |
+| ○ | Adaptive batch size (PAF stage `blocks_limit_in_group`) once batch timings are known |
 
 ## Phase 3 — Database and queries (P0)
 
@@ -36,7 +36,7 @@ checkpoints) already exists upstream. What is left is driven by the Phase 1 numb
 |---|---|
 | ✅ | JIT off for every API call, whatever the database settings (OPERATIONS.md#jit) |
 | ✅ | Shared feeds cache: observer-less first pages computed once per block, served byte-identical (FEED-CACHE.md) |
-| ✅ | Post and comment history: every version, recorded at indexing, backfill from HAF (POST-HISTORY.md) |
+| ✅ | Post and comment history: every version, recorded at indexing, backfill from PAF (POST-HISTORY.md) |
 | ○ | Capture the slowest API calls with `pixamind bench` + `pg_stat_statements`/`auto_explain` (`--log_explain_queries`) |
 | ○ | Index review against real plans and write amplification (the proposal's §4.3 list, validated, not applied blindly) |
 | ○ | Cursor pagination for remaining offset-style methods |
@@ -73,14 +73,14 @@ from (proposal §8.1): candidates are operation decoding and post-body merging.
 
 The Rust plan of November 2026, in the order that removes components before touching
 business logic. Python only drives the indexer, and the indexing and API logic is about
-37k lines of SQL (Pixamind, HAfAH and the reputation tracker together), so the gains
+37k lines of SQL (Pixamind, PAFAH and the reputation tracker together), so the gains
 come from replacing components and then the measured hot paths, not from a rewrite.
 
 | | Item | |
 |---|---|---|
 | ✅ | API server in Rust in place of PostgREST and the nginx rewriter, calling the existing SQL; checked against PostgREST 12.0.2 in CI | `pixamind-api`, API-SERVER.md |
 | ○ | Switch production to it after `pixamind apidiff` on a sampled corpus | API-SERVER.md, "Switching over" |
-| ○ | Serve HAfAH and the reputation tracker from it (HAfAH's rules need `$path_filters`) | |
+| ○ | Serve PAFAH and the reputation tracker from it (PAFAH's rules need `$path_filters`) | |
 | ○ | Move API methods to Rust one at a time where `pixamind bench` shows a gain, each checked against the SQL version | |
 | ○ | Indexer loop in Rust (the ~7.6k lines of Python orchestration), keeping the set-based SQL | |
 

@@ -4,7 +4,7 @@
 #
 # Submodules initialized:
 #   - reputation_tracker (no nested submodules)
-#   - hafah (no nested submodules)
+#   - pafah (PAFAH, Pixagram's HAfAH; no nested submodules)
 #   - tests/tests_api (no nested submodules)
 #
 # Note: HAF is no longer a submodule - we use pre-built images from the registry
@@ -31,22 +31,22 @@ else
     echo "Skipping reputation_tracker (not a submodule in this tree)"
 fi
 
-# Initialize hafah submodule
-HAFAH_URL="https://gitlab.syncad.com/hive/HAfAH.git"
-HAFAH_COMMIT=$(git ls-tree HEAD hafah | awk '{print $3}')
-if [[ -n "$HAFAH_COMMIT" ]]; then
-    echo "Initializing hafah submodule at commit $HAFAH_COMMIT"
-    sudo rm -rf hafah 2>/dev/null || rm -rf hafah || true
-    git clone --no-checkout "$HAFAH_URL" hafah
-    cd hafah
-    git checkout "$HAFAH_COMMIT" 2>/dev/null || {
+# Initialize pafah submodule (Pixamind: PAFAH, Pixagram's HAfAH, from its own repository)
+PAFAH_URL="https://github.com/pixagram-blockchain/pafah.git"
+PAFAH_COMMIT=$(git ls-tree HEAD pafah | awk '{print $3}')
+if [[ -n "$PAFAH_COMMIT" ]]; then
+    echo "Initializing pafah submodule at commit $PAFAH_COMMIT"
+    sudo rm -rf pafah 2>/dev/null || rm -rf pafah || true
+    git clone --no-checkout "$PAFAH_URL" pafah
+    cd pafah
+    git checkout "$PAFAH_COMMIT" 2>/dev/null || {
         echo "Commit not in default branch, fetching all refs..."
         git fetch --all
-        git checkout "$HAFAH_COMMIT"
+        git checkout "$PAFAH_COMMIT"
     }
     cd ..
 else
-    echo "Skipping hafah (not a submodule in this tree)"
+    echo "Skipping pafah (not a submodule in this tree)"
 fi
 
 # Initialize tests_api submodule
