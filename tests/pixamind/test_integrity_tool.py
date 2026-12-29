@@ -37,6 +37,16 @@ def test_identical_histories_agree_and_a_difference_is_located(pg_server, capsys
     assert 'only left  carol|alice|3' in out
     assert 'votes                         1          1  ok' in out
 
+    # a projection an earlier release does not have is named, and the others are compared
+    integrity.query(
+        conn,
+        """CREATE OR REPLACE FUNCTION pixamind.fingerprint_projections() RETURNS TEXT[] LANGUAGE sql IMMUTABLE AS
+           $$ SELECT ARRAY['votes', 'nfts'] $$""",
+    )
+    assert integrity.main(['--database-url', left, '--compare-url', right]) == 0
+    out = capsys.readouterr().out
+    assert 'not compared: the right database does not have it' in out and out.strip().endswith('EQUAL')
+
 
 def test_single_database_and_original_hivemind(pg_server, capsys):
     dsn = _build('pixamind_test')

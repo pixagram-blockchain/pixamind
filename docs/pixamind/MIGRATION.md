@@ -91,7 +91,7 @@ Pixamind's own:
 | | Before | Now |
 |---|---|---|
 | Framework | HAF, `pixagram-blockchain/haf` | PAF, `pixagram-blockchain/paf` |
-| Its Docker image | `pixarex/haf` (1.31.1 and `mainnet` stay there) | `pixarex/paf`, from the next image on |
+| Its Docker image | `pixarex/haf` (1.31.1 and `mainnet` stay there) | `pixarex/paf`, from 1.32.1 on |
 | Account history application | HAfAH 1.28.8, `openhive-network/HAfAH` | PAFAH, `pixagram-blockchain/pafah`: the same SQL |
 | Submodule, and its folder in the image | `hafah`, `/home/hivemind/app/hafah` | `pafah`, `/home/hivemind/app/pafah` |
 | Database, roles and schemas | `haf_block_log`; `haf_admin`, `hafah_owner`, `hafah_user`; `hive`, `hafd`, `hafah_backend`, `hafah_endpoints` | unchanged |

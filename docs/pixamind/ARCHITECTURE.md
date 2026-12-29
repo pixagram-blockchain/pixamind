@@ -154,7 +154,7 @@ pixamind/    everything Pixamind adds
   db/install.py        installer for the pixamind schema (migrations + runtime SQL)
   indexer/hooks.py     phase 8: called by hive/indexer/blocks.py after each batch/block
   observability/       Prometheus metrics
-  tools/               pixamind info | integrity | events | corpus | apidiff | bench | sync-report
+  tools/               pixamind info | integrity | events | corpus | apidiff | bench | trace | sync-report
   sql/migrations/      NNNN_*.sql: tables, applied once, recorded in pixamind.schema_migrations
   sql/runtime/         functions and API methods, reinstalled on every start
 crates/pixamind-api/  the API server in Rust (in place of PostgREST and the nginx rewriter)

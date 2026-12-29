@@ -2,8 +2,8 @@
 
 After hivemind has processed a massive-sync batch, or a live block, the sync
 loop calls ``PixamindHooks.after_massive_batch`` / ``after_live_block``. They
-run ``pixamind.after_batch`` (promotions, NFTs and their notifications, event
-outbox, telemetry) on the connection that processed the batch and feed
+run ``pixamind.after_batch`` (promotions, NFTs and their notifications, account
+restrictions, event outbox, telemetry) on the connection that processed the batch and feed
 Prometheus. Once a live block has committed, ``after_live_commit`` refreshes
 the shared feeds cache (docs/pixamind/FEED-CACHE.md).
 
@@ -81,6 +81,7 @@ class PixamindHooks:
                 ('events_keep_blocks', s.events_keep_blocks),
                 ('promotions', s.promotions),
                 ('nfts', s.nfts),
+                ('restrictions', s.restrictions),
                 ('telemetry', s.telemetry),
                 ('feed_cache', feed_cache),
                 ('post_history', post_history),
@@ -93,14 +94,15 @@ class PixamindHooks:
                 cls.events_min_block = max(irreversible - s.events_keep_blocks, 0)
             else:
                 cls.events_min_block = 0
-            cls.enabled = s.events or s.promotions or s.nfts or s.telemetry
+            cls.enabled = s.events or s.promotions or s.nfts or s.restrictions or s.telemetry
             cls.feed_cache = feed_cache
             PostHistory.enabled = post_history
             log.info(
-                'Pixamind hooks: promotions=%s nfts=%s events=%s (from block %s, keep %s blocks) telemetry=%s '
+                'Pixamind hooks: promotions=%s nfts=%s restrictions=%s events=%s (from block %s, keep %s blocks) telemetry=%s '
                 'feed_cache=%s post_history=%s',
                 s.promotions,
                 s.nfts,
+                s.restrictions,
                 s.events,
                 cls.events_min_block,
                 s.events_keep_blocks,
@@ -213,6 +215,7 @@ class PixamindHooks:
         return {
             'promotions': s.promotions,
             'nfts': s.nfts,
+            'restrictions': s.restrictions,
             'events': s.events,
             'events_min_block': cls.events_min_block,
             'events_keep_blocks': s.events_keep_blocks,

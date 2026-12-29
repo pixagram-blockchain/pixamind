@@ -17,7 +17,7 @@ $$
   SELECT ARRAY['accounts', 'posts', 'post_data', 'post_tags', 'votes', 'follows', 'muted', 'blacklisted',
                'follow_muted', 'follow_blacklisted', 'reblogs', 'feed_cache', 'communities', 'roles',
                'subscriptions', 'mentions', 'notifications', 'events', 'promotions', 'promoted_posts',
-               'nft_events', 'nfts', 'nft_editions', 'nft_notifications']
+               'nft_events', 'nfts', 'nft_editions', 'nft_notifications', 'restrictions']
 $$;
 
 -- SQL text of a projection: one TEXT column "r" per row.
@@ -159,6 +159,9 @@ BEGIN
        LEFT JOIN hivemind_app.hive_accounts dst ON dst.id = n.dst
        LEFT JOIN pk k ON k.id = n.post_id
        WHERE n.type_id IN (32, 33, 34)'
+    WHEN 'restrictions' THEN
+      'SELECT concat_ws(''|'', e.op_id, e.block_num, e.created_at, e.account, e.blacklist, e.restricted) AS r
+       FROM pixamind.restriction_events e'
   END;
 END
 $$;

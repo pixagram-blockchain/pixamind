@@ -13,6 +13,7 @@ and the API server; there is no extra service.
 |---|---|---|---|
 | `--pixamind-promotions` | `PIXAMIND_PROMOTIONS` | true | promoted feed |
 | `--pixamind-nfts` | `PIXAMIND_NFTS` | true | native NFTs: the `pixamind_nft` API, `nft_minted` on posts, NFT notifications ([NFT.md](NFT.md)) |
+| `--pixamind-restrictions` | `PIXAMIND_RESTRICTIONS` | true | which accounts the witnesses restrict ([RESTRICTIONS.md](RESTRICTIONS.md)) |
 | `--pixamind-events` | `PIXAMIND_EVENTS` | false | event outbox |
 | `--pixamind-events-retention-days` | `PIXAMIND_EVENTS_RETENTION_DAYS` | 30 | 0 = keep all |
 | `--pixamind-telemetry` | `PIXAMIND_TELEMETRY` | true | per-batch telemetry |
@@ -135,8 +136,9 @@ pixamind events backfill --database-url postgresql://hivemind@haf/haf_block_log 
 ```
 
 (it rebuilds events and promotions for A..B from PAF and marks the failures resolved).
-A failure under `nfts` or `nft_notifications` is repaired in SQL, as the `hivemind` role
-(both functions replace what the range held, so running them twice changes nothing):
+A failure under `restrictions` repairs itself with the next block that succeeds ([RESTRICTIONS.md](RESTRICTIONS.md#operations)).
+One under `nfts` or `nft_notifications` is repaired in SQL, as the `hivemind` role
+(the functions replace what the range held, so running them twice changes nothing):
 
 ```sql
 SELECT pixamind.process_nfts(A, B);                -- the NFT tables of blocks A..B, from PAF

@@ -50,6 +50,11 @@ with the copies an event touches.
 | Is the reserve offered, at what price, which copy comes next? | `reserve_offer`: `price`, `copies`, `next`, `expiration` when it has one, `listed_at`; absent when the reserve cannot be bought now |
 | How many does the creator still hold? | `held_by_creator` (the reserve, plus copies the creator offered on its own or got back) |
 
+**From hardfork 32 on, an offer can be listed and still not be for sale.** The node refuses to sell an NFT of an account
+on the `transfer` blacklist of the witnesses, and a copy from the reserve when the creator is on it. Such offers
+stay in every answer here, in `list_market`, `for_sale` and `floor` too. Before a purchase, ask
+`pixamind_api.get_account_restrictions` for the `owner` (for a reserve the creator), see [RESTRICTIONS.md](RESTRICTIONS.md).
+
 ## What is indexed
 
 | Chain | Pixamind |
