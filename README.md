@@ -24,6 +24,8 @@ can be rebuilt from them.
 | **Shared feeds cache** | The feeds every visitor gets alike (trending, hot, new, promoted first pages) are computed once per block and answered from a table, byte-identical, never older than the block the API is at. [→](docs/pixamind/FEED-CACHE.md) |
 | **Post and comment history** | Every version of every post and comment (creation and each edit, diff patches applied like hivemind), with what changed: `pixamind_content.get_post_history`. [→](docs/pixamind/POST-HISTORY.md) |
 | **Native NFTs** | The chain's NFT operations, indexed for a marketplace: each NFT with its terms, copies, offers and sales (`pixamind_nft`), `nft_minted` on every post, an account's NFT history, and notifications of sales, royalties and gifts. [→](docs/pixamind/NFT.md) |
+| **Restricted accounts** | Which accounts the witnesses restrict (chain hardfork 32) and since when: `pixamind_api.get_account_restrictions` and `list_restrictions`. [→](docs/pixamind/RESTRICTIONS.md) |
+| **Money trace** | `pixamind trace` lists every account that received PIXA or PXS from a given one, directly or through others, for the witnesses to check. [→](docs/pixamind/TRACE.md) |
 | **No JIT in API calls** | Every API function runs with `jit = off`, whatever the database settings: no LLVM compilation on feed queries. [→](docs/pixamind/OPERATIONS.md#jit) |
 | **Engine health** | Lag, throughput, block-to-API latency, per-phase timings: `pixamind_api.get_metrics` and Prometheus. [→](docs/pixamind/OPERATIONS.md) |
 | **Integrity and differential testing** | Projection fingerprints to prove two databases agree; API diff and benchmark tools; a SQL test harness that runs the real indexer without a PAF node. [→](docs/pixamind/TESTING.md) |
@@ -53,8 +55,8 @@ Details: [docs/pixamind/ARCHITECTURE.md](docs/pixamind/ARCHITECTURE.md).
 ## Running it
 
 Pixamind runs inside the database of [PAF](https://github.com/pixagram-blockchain/paf), Pixagram's
-HAF: the Pixa node with the SQL serializer and PostgreSQL. Its image is `pixarex/paf`; the current
-one, with the node of hardfork 31, was published under the earlier name, as `pixarex/haf:1.31.1`.
+HAF: the Pixa node with the SQL serializer and PostgreSQL. Its image is `pixarex/paf` from 1.32.1 on, the version
+with the node of hardfork 32; 1.31.1 was published under the earlier name, as `pixarex/haf`.
 Two applications go in beside Pixamind, both carried here as submodules:
 [reputation_tracker](https://github.com/openhive-network/reputation_tracker), which the indexer
 reads, and [PAFAH](https://github.com/pixagram-blockchain/pafah), Pixagram's HAfAH. The order is
@@ -105,6 +107,7 @@ first: names, defaults, and why a resync is recommended.
 | `--database-url` | `DATABASE_URL` | | PAF's database |
 | `--pixamind-promotions` | `PIXAMIND_PROMOTIONS` | `true` | promoted feed |
 | `--pixamind-nfts` | `PIXAMIND_NFTS` | `true` | native NFTs and their notifications |
+| `--pixamind-restrictions` | `PIXAMIND_RESTRICTIONS` | `true` | accounts the witnesses restrict |
 | `--pixamind-events` | `PIXAMIND_EVENTS` | `false` | event outbox |
 | `--pixamind-events-retention-days` | `PIXAMIND_EVENTS_RETENTION_DAYS` | `30` | |
 | `--pixamind-telemetry` | `PIXAMIND_TELEMETRY` | `true` | |
@@ -133,6 +136,7 @@ pixamind events       backfill the event outbox for a block range, or tail it
 pixamind corpus       request corpus from the API test suite or sampled from a node
 pixamind apidiff      replay a corpus against two nodes and report differences
 pixamind bench        latency percentiles and throughput for a corpus
+pixamind trace        accounts that received an account's PIXA or PXS, directly or through others
 pixamind sync-report  where indexing time goes, from an indexer log
 ```
 
@@ -161,7 +165,7 @@ in the [upstream README](docs/hivemind/README.md).
 * [Architecture](docs/pixamind/ARCHITECTURE.md) — the system as built, findings, guarantees
 * [Roadmap](docs/pixamind/ROADMAP.md) — the modernization plan against the code
 * [Migration](docs/pixamind/MIGRATION.md) — from `pixagram-blockchain/hivemind`
-* [API](docs/pixamind/API.md) · [Events](docs/pixamind/EVENTS.md) · [Promoted posts](docs/pixamind/PROMOTED_POSTS.md) · [Shared feeds cache](docs/pixamind/FEED-CACHE.md) · [Post history](docs/pixamind/POST-HISTORY.md) · [NFTs](docs/pixamind/NFT.md)
+* [API](docs/pixamind/API.md) · [Events](docs/pixamind/EVENTS.md) · [Promoted posts](docs/pixamind/PROMOTED_POSTS.md) · [Shared feeds cache](docs/pixamind/FEED-CACHE.md) · [Post history](docs/pixamind/POST-HISTORY.md) · [NFTs](docs/pixamind/NFT.md) · [Restricted accounts](docs/pixamind/RESTRICTIONS.md) · [Money trace](docs/pixamind/TRACE.md)
 * [API server in Rust](docs/pixamind/API-SERVER.md) — `pixamind-api`, in place of PostgREST and nginx
 * [Operations](docs/pixamind/OPERATIONS.md) · [Testing and benchmarks](docs/pixamind/TESTING.md)
 * Upstream: [Hivemind README](docs/hivemind/README.md), [communities](docs/communities.md), [follows](docs/follows.md)

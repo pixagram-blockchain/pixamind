@@ -3,6 +3,8 @@
 --   pixamind_api.get_info                   node, schema, chain and feature description
 --   pixamind_api.get_metrics                indexer lag, throughput, block->API latency, failures
 --   pixamind_api.get_events                 the social event outbox, cursor-paged
+--   pixamind_api.get_account_restrictions   accounts the witnesses restrict: up to 100 accounts (57_restrictions.sql)
+--   pixamind_api.list_restrictions          every account restricted now (57_restrictions.sql)
 --   pixamind_content.get_content_metadata   artwork/post metadata (format, size, licence, AI disclosure),
 --                                           with the promoted total, the number of versions and the NFT
 --   pixamind_content.get_post_history       every version of a post or comment (75_post_history.sql)
@@ -100,6 +102,7 @@ BEGIN
       'nfts', pixamind.get_setting('nfts', 'true')::BOOLEAN,
       -- NFT sales, royalties and gifts are notifications on this node (56_nft_notifications.sql)
       'nft_notifications', pixamind.get_setting('nfts', 'true')::BOOLEAN,
+      'restrictions', pixamind.restrictions_ready(),
       'telemetry', pixamind.get_setting('telemetry', 'true')::BOOLEAN,
       'feed_cache', pixamind.get_setting('feed_cache', 'false')::BOOLEAN,
       'post_history', pixamind.get_setting('post_history', 'false')::BOOLEAN,
@@ -549,6 +552,8 @@ BEGIN
     WHEN 'pixamind_api.get_info' THEN RETURN pixamind.api_get_info(_params);
     WHEN 'pixamind_api.get_metrics' THEN RETURN pixamind.api_get_metrics(_params);
     WHEN 'pixamind_api.get_events' THEN RETURN pixamind.api_get_events(_params);
+    WHEN 'pixamind_api.get_account_restrictions' THEN RETURN pixamind.api_get_account_restrictions(_params);
+    WHEN 'pixamind_api.list_restrictions' THEN RETURN pixamind.api_list_restrictions(_params);
     WHEN 'pixamind_content.get_content_metadata' THEN RETURN pixamind.api_get_content_metadata(_params);
     WHEN 'pixamind_content.get_post_history' THEN RETURN pixamind.api_get_post_history(_params);
     WHEN 'pixamind_graph.get_mutual_follows' THEN RETURN pixamind.api_get_mutual_follows(_params);

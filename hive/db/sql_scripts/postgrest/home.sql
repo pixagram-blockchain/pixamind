@@ -56,6 +56,7 @@ BEGIN
                       'bridge.list_pop_communities', 'bridge.get_payout_stats',
                       'bridge.get_trending_topics','bridge.list_muted_reasons_enum',
                       'pixamind_api.get_info', 'pixamind_api.get_metrics', 'pixamind_api.get_events',
+                      'pixamind_api.list_restrictions',
                       'pixamind_feed.get_promoted_posts'
                      ) THEN
     IF __params is NULL THEN

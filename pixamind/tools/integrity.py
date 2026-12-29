@@ -106,6 +106,10 @@ def compare(left, right, projections, buckets: int, show: int) -> dict:
     fl, fr = fingerprints(left, projections), fingerprints(right, projections)
     report = {'projections': {}, 'equal': True}
     for name in sorted(set(fl) | set(fr)):
+        if name not in fl or name not in fr:  # added by a later release: nothing to compare with
+            missing = 'left' if name not in fl else 'right'
+            report['projections'][name] = {'left': fl.get(name), 'right': fr.get(name), 'not_present': missing}
+            continue
         entry = {'left': fl.get(name), 'right': fr.get(name), 'equal': fl.get(name) == fr.get(name)}
         if not entry['equal']:
             report['equal'] = False
@@ -129,7 +133,10 @@ def render(report: dict) -> str:
     for name, entry in report['projections'].items():
         left = entry['left'][0] if entry['left'] else '-'
         right = entry['right'][0] if entry['right'] else '-'
-        verdict = 'ok' if entry['equal'] else f"DIFFERENT ({entry.get('differing_buckets', '?')} buckets)"
+        if 'not_present' in entry:
+            verdict = f"not compared: the {entry['not_present']} database does not have it"
+        else:
+            verdict = 'ok' if entry['equal'] else f"DIFFERENT ({entry.get('differing_buckets', '?')} buckets)"
         lines.append(f'{name:<20} {left:>10} {right:>10}  {verdict}')
         for sample in entry.get('samples', []):
             lines.append(f"    only {sample['side']:<5} {sample['row'][:200]}")

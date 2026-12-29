@@ -25,6 +25,7 @@ EFFECTIVE_COMMENT_VOTE = 72
 INEFFECTIVE_DELETE_COMMENT = 73
 NFT_SOLD = 93
 NFT_ROYALTY = 94
+ACCOUNT_RESTRICTION_CHANGED = 96  # hardfork 32
 
 STABLE_NAI = '@@000000013'
 LIQUID_NAI = '@@000000021'
@@ -260,6 +261,12 @@ def nft_royalty(
         'edition': edition,
         'royalty': nai(royalty, STABLE_NAI),
     }
+
+
+# --------------------------------------------------- restrictions (hardfork 32)
+def restriction(account: str, blacklist: str, restricted: bool = True) -> tuple[int, dict]:
+    """The witnesses' majority names an account on a blacklist (transfer or vote), or stops naming it."""
+    return ACCOUNT_RESTRICTION_CHANGED, {'account': account, 'blacklist': blacklist, 'restricted': restricted}
 
 
 # --------------------------------------------------------------- images

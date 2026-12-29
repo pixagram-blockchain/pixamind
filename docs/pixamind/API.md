@@ -80,7 +80,7 @@ No parameters.
              "stage": "live", "forking": false, "processed_block_age_seconds": 2.1},
  "features": {"events": true, "events_keep_blocks": 864000, "promotions": true,
               "promotion_memos": ["/category/@author/permlink", "@author/permlink"], "nfts": true,
-              "nft_notifications": true, "telemetry": true,
+              "nft_notifications": true, "restrictions": true, "telemetry": true,
               "feed_cache": true, "post_history": true, "post_history_backfilled": true},
  "feed_cache": {"enabled": true, "targets": 6, "fresh": 6, "failing": 0, "block": 1234566, "size_bytes": 196608},
  "event_types": ["vote", "post_created", "…"],
@@ -98,6 +98,20 @@ the same error); on a standby it only reports `"standby": true`.
 promotions, and missing up to 1.0.0, which counts only `@author/permlink`.
 `features.nft_notifications`: NFT sales, royalties and gifts are notifications on this node
 ([NFT.md](NFT.md#notifications)); it follows `nfts`, and is missing up to 1.0.0, which writes none.
+`features.restrictions`: this node answers `get_account_restrictions` and `list_restrictions`; false while it
+does not index restrictions or is still reading older blocks for them, and missing up to 1.0.0.
+
+### `get_account_restrictions`, `list_restrictions` — accounts the witnesses restrict
+
+From hardfork 32 on. `{"accounts": ["mallory", "alice"]}` (≤ 100), or `{"blacklist": "transfer", "start": "", "limit": 100}`
+(all optional) for every restricted account:
+
+```json
+[{"account": "mallory", "transfer_restricted": true, "vote_restricted": false,
+  "restrictions": [{"blacklist": "transfer", "since_block": 3451200, "since": "2027-01-02T12:00:00"}]}]
+```
+
+Parameters, errors and what only the node knows: [RESTRICTIONS.md](RESTRICTIONS.md).
 
 ### `get_metrics` — indexer health (for the Systemic Control Tower)
 

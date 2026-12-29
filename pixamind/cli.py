@@ -13,6 +13,7 @@ Operator tools:
     pixamind corpus       build a request corpus (from the API test suite, or sampled from a node)
     pixamind apidiff      replay a corpus against two API nodes and report differences
     pixamind bench        latency percentiles and throughput of an API node for a corpus
+    pixamind trace        accounts that received an account's PIXA or PXS, directly or through others
     pixamind sync-report  per-phase indexing performance from an indexer log
 """
 
@@ -29,6 +30,7 @@ TOOLS = {
     'corpus': 'pixamind.tools.corpus',
     'apidiff': 'pixamind.tools.apidiff',
     'bench': 'pixamind.tools.bench',
+    'trace': 'pixamind.tools.trace',
     'sync-report': 'pixamind.tools.sync_report',
 }
 
